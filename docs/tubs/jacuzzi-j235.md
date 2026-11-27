@@ -13,6 +13,9 @@ this page are the defaults.
     and the switches act at the topside. Start receive-only on a new install, and watch
     the topside for the first commands.
 
+    An owner also runs this definition on a 2021 Jacuzzi J-245, through the ESPHome
+    component. See [Jacuzzi J-245](#jacuzzi-j-245).
+
 ## What is supported
 
 Each row has the evidence status from the definition. *Confirmed* means a labelled
@@ -32,7 +35,7 @@ The [wire protocol](../protocol.md#5-c4-status-field-map-j235) has the bytes.
 | Secondary Pump Status | Confirmed | Pump 2. Single speed |
 | Heater Active | Confirmed | |
 | Light Mode | Confirmed | `off`, a colour name, `blend` or `blend paused`. MQTT bridge only |
-| Filter Change Days, Water Change Days, UV Lamp Days | Confirmed | The topside menu's FC, H2O and UV countdowns, in days. Diagnostics |
+| Filter Change Days, Water Change Days, UV Lamp Days | Confirmed | The topside menu's FC, H2O and UV countdowns, in days. Diagnostics. Each is one byte: a countdown above 255 days reads 256 lower. See [Known limits](#known-limits) |
 | Manual Circulation Call | Hypothesis | Never seen set on this tub |
 | Set Mode Active, Display State, Secondary Value Raw | Mixed | Diagnostics, disabled by default |
 
@@ -61,6 +64,37 @@ topside's own presses in a capture. The bridge sends the same codes.
   countdowns are read only: reset them at the topside.
 - Fahrenheit. The board gives no unit flag, and every capture is in °C. The definition is
   Celsius only.
+
+## Jacuzzi J-245
+
+An owner reported the `jacuzzi_j235` definition working on a 2021 Jacuzzi J-245
+([discussion #42](https://github.com/srleach/spa2mqtt/discussions/42), November 2026). No
+captures from that tub are in the repository, so this is a report, not a labelled
+confirmation.
+
+| Item | Reported value |
+|---|---|
+| Control board | Jacuzzi Products Co. PN 24168_C, sticker 6600-268, "J-100/J200/SD680 60Hz V2.06" |
+| Connection | Panel socket J15, one of J13, J14 and J15 (labelled MAIN PANEL). The ESP32 takes its power from the 12 V on that socket |
+| ESP32 | Waveshare ESP32-S3-RS485-CAN (isolated RS485). TX GPIO17, RX GPIO18, DE/RE on GPIO21 as `flow_control_pin`. 120 Ω termination jumpers off |
+| Software | ESPHome component v2.3.1, ESPHome 2026.11, Home Assistant 2026.11, over Wi-Fi |
+
+Checked against the topside panel:
+
+- Water temperature and setpoint, Heater Active, Pump 1 low and high, Pump 2,
+  circulation, and the FC, H2O and UV countdowns. The UV countdown wraps above 255 days
+  (see [Known limits](#known-limits)).
+- Transmit: the **Light Button** turns the light on, steps through the colours and
+  reaches the presets. The topside stayed normal. This is the first report of the ESPHome
+  component sending on a real tub. The other buttons and *Temperature Set Control* were
+  not reported.
+
+Not available, as on the J235: setting the clock and changing the filter cycles. See
+[Not supported](#not-supported).
+
+The board label names the J-100, J-200 and SD680 series, so other tubs on the same board
+may work with this definition. Start receive-only, compare every sensor with the topside,
+and post the result as a [discussion](https://github.com/srleach/spa2mqtt/discussions).
 
 ## Hardware path
 
@@ -228,6 +262,11 @@ accepts one client. See [Monitor and capture](../monitor-and-capture.md) for bot
   colour. A press after a pause turns the light off. The *Light* switch waits about
   7.5 s between presses for that reason. There is no direct colour or brightness command.
 - **ESPHome has no lights frame.** *Light Mode* and the switches are MQTT bridge only.
+- **Countdowns above 255 days wrap.** The FC, H2O and UV sensors each read one byte. On a
+  J-245 the owner set UV to 365 days and the sensor read 109 (365 − 256). Where the
+  board keeps the ninth bit is not known
+  ([#43](https://github.com/srleach/spa2mqtt/issues/43)). Keep the countdowns at 255 days or less, or track the interval in
+  Home Assistant.
 
 Open questions that a capture or a test at the tub would answer:
 
@@ -235,6 +274,8 @@ Open questions that a capture or a test at the tub would answer:
    changed at the topside would settle it.
 2. What does *Manual Circulation Call* show, if anything?
 3. What are the button codes for ClearRay and the menu on this tub?
+4. Where is the ninth bit of a countdown above 255 days? A capture while UV is set to
+   255, then 256, would show it ([#43](https://github.com/srleach/spa2mqtt/issues/43)).
 
 The [wire protocol](../protocol.md#9-known-inferred-unknown-summary) lists the unknown
 bytes.

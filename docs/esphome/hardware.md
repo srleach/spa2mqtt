@@ -33,6 +33,28 @@ You can use one of two hardware options.
     The ready-made device file is
     [`esphome/example-jacuzzibridge-esp.yaml`](https://github.com/srleach/spa2mqtt/blob/main/esphome/example-jacuzzibridge-esp.yaml).
 
+=== "Waveshare ESP32-S3-RS485-CAN"
+
+    An owner runs this board on a Jacuzzi J-245
+    ([J-245 notes](../tubs/jacuzzi-j235.md#jacuzzi-j-245)). It has an ESP32-S3 and an
+    isolated RS485 transceiver. The reported settings:
+
+    ```yaml
+    uart:
+      id: spa_uart
+      tx_pin: GPIO17
+      rx_pin: GPIO18
+      baud_rate: 115200
+
+    spa_bus:
+      uart_id: spa_uart
+      definition: jacuzzi_j235
+      flow_control_pin: GPIO21   # DE/RE
+    ```
+
+    Leave the board's 120 ohm termination jumpers off. Check the pins against the
+    schematic of your board revision.
+
 === "Any ESP32 and a transceiver module"
 
     Any ESP32 with a free UART works. Add a 3.3 V RS485 transceiver module, for example one
@@ -98,6 +120,9 @@ supply also feeds the topside panel. An ESP32 with Wi-Fi can draw short peaks of
 hundred milliamps. Overloading the supply could disturb the panel or the board.
 
 Power the ESP32 from its own supply unless you know the header's rating.
+
+One owner powers a Waveshare ESP32-S3-RS485-CAN from the 12 V on a J-245's panel socket
+(J15), with the topside working normally. That is one board on one tub, not a rating.
 
 - The Waveshare ESP32-S3-ETH-8DI-8RO takes 7-36 V DC on its power terminal, or 5 V over
   USB-C. Check your board's documentation for its input range before you connect any supply.

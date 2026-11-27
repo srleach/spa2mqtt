@@ -66,10 +66,13 @@ See [Tub definitions](../tub-definitions.md) for the file format.
 
 ## Limits
 
-!!! warning "Transmit is not tested on a real tub"
-    The transmit path works against a simulated control board in the test suite. Nobody has
-    yet tested it against a real J235. Leave `transmit: false` unless you want to help test
-    it, and watch the tub when you first send a command.
+!!! warning "Transmit has one report from a real tub"
+    The transmit path works against a simulated control board in the test suite. One owner
+    reports the **Light Button** working on a Jacuzzi J-245 with v2.3.1
+    ([J-245 notes](../tubs/jacuzzi-j235.md#jacuzzi-j-245)). The other buttons and the
+    setpoint number have not been reported on a real tub through the component. Leave
+    `transmit: false` unless you want to help test it, and watch the tub when you first
+    send a command.
 
 - While `transmit: false`, the buttons and the setpoint number still appear in Home
   Assistant. They do nothing when you use them. The ESP32 logs a warning such as

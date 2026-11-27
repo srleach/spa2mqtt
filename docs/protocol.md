@@ -232,7 +232,7 @@ constants), so §5 remains the record of the evidence. The plaintext positions a
 | 22 | minute | Confirmed |
 | 24 | water change days (topside H2O): D8 150, D7 177, D1 177 | Confirmed |
 | 26 | 0 normal screen, 1 temperature-set screen | Confirmed |
-| 27 | UV lamp days (topside UV): D8 148, D7 153, D1 77. Read before as a display code | Confirmed |
+| 27 | UV lamp days (topside UV): D8 148, D7 153, D1 77. Read before as a display code. One byte: a J-245 owner set UV 365 and read 109, so the ninth bit is elsewhere (unknown, [#43](https://github.com/srleach/spa2mqtt/issues/43)) | Confirmed |
 | 28 | secondary value (meaning unknown) | Hypothesis |
 | 29 | bit 5 follows pump 1 (the flag that HyperActiveJ saw as "+32 while circulating") | Inferred |
 
@@ -419,7 +419,7 @@ unit flag: PJ upstream `39c2834` explicitly leaves it undetermined for C4. Unit 
 |---|---|---|---|
 | Framing | 0x7E flags, LEN semantics, CRC-8 (0x07/0x02/0x02), no escaping, own flags per frame | Valid LEN range 5–64 | – |
 | Cipher | Per-frame key byte; fold ⇔ key-stream identity; key stream with four corrections (§3.3), shared with the Sundance 780 and another encrypted Jacuzzi; CC `[K, K^0xE0^code]` | – | Key stream at bytes not yet tied to a known field |
-| Status C4 | Hour, minute, day of week, day, month, year, water temp, setpoint, heater, pump 1 running + speed, pump 2, set mode, set screen, cadence, filter / water / UV countdowns (bytes 6, 24, 27) | heat-demand sequence; pump-1 flag in byte 29 | Manual circ; d10.7; d4, d6; heat mode and filter cycle settings; secondary value byte 28 |
+| Status C4 | Hour, minute, day of week, day, month, year, water temp, setpoint, heater, pump 1 running + speed, pump 2, set mode, set screen, cadence, filter / water / UV countdowns (bytes 6, 24, 27) | heat-demand sequence; pump-1 flag in byte 29 | Manual circ; d10.7; d4, d6; heat mode and filter cycle settings; secondary value byte 28; ninth bit of countdowns above 255 days |
 | Lights CA | brightness, mode codes, R/G/B positions, ≈ 1 Hz | c9 blend phase | c0, c3, c5, c7, c10–13 |
 | Commands | 0x00 idle, 0x01/0x02 temp, 0x04 pump 1, 0x05 pump 2, 0x12 light; press semantics; set-mode first press | – | ClearRay 0x0F, 0x11, menu 0x1E on J235 |
 | Bus | Channel 0x10 = topside; CTS ≈ 45 Hz, CC on every CTS; 0x00 ≈ 1 Hz; C4 ≈ 3.3 Hz; the board grants a client channel (0x11 to the bridge, D8) | CTS-slot rule | The bytes of the request/ack exchange on J235 (not captured); CTS deadline; 0x04/0x05 semantics |

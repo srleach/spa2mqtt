@@ -36,6 +36,7 @@ The [wire protocol](../protocol.md#5-c4-status-field-map-j235) has the bytes.
 | Heater Active | Confirmed | |
 | Light Mode | Confirmed | `off`, a colour name, `blend` or `blend paused`. MQTT bridge only |
 | Filter Change Days, Water Change Days, UV Lamp Days | Confirmed | The topside menu's FC, H2O and UV countdowns, in days. Diagnostics. Each is one byte: a countdown above 255 days reads 256 lower. See [Known limits](#known-limits) |
+| Filter Cycle Active | Inferred | A scheduled filter cycle is running. Diagnostic, disabled by default. Seen in an older log at the start of a scheduled cycle, not yet in a labelled capture ([#47](https://github.com/srleach/spa2mqtt/issues/47)) |
 | Manual Circulation Call | Hypothesis | Never seen set on this tub |
 | Set Mode Active, Display State, Secondary Value Raw | Mixed | Diagnostics, disabled by default |
 
@@ -61,7 +62,11 @@ topside's own presses in a capture. The bridge sends the same codes.
 - Light colour, brightness and blend as direct controls. The light has one button: see
   [Known limits](#known-limits).
 - Clock setting, filter cycles, heat mode, ClearRay and the menu. The maintenance
-  countdowns are read only: reset them at the topside.
+  countdowns are read only: reset them at the topside. Setting the clock and the filter
+  cycles is tracked in [#47](https://github.com/srleach/spa2mqtt/issues/47): no message
+  for either has been seen on this board, and the
+  [wire protocol](../protocol.md#6a-setting-values-clock-and-filter-cycles) lists the
+  captures that would find one.
 - Fahrenheit. The board gives no unit flag, and every capture is in °C. The definition is
   Celsius only.
 
@@ -236,16 +241,19 @@ accepts one client. See [Monitor and capture](../monitor-and-capture.md) for bot
   colour. A press after a pause turns the light off. The *Light* switch waits about
   7.5 s between presses for that reason. There is no direct colour or brightness command.
 - **ESPHome has no lights frame.** *Light Mode* and the switches are MQTT bridge only.
-- **Countdowns above 255 days wrap.** The FC, H2O and UV sensors each read one byte. On a
-  J-245 the owner set UV to 365 days and the sensor read 109 (365 − 256). Where the
-  board keeps the ninth bit is not known
-  ([#43](https://github.com/srleach/spa2mqtt/issues/43)). Keep the countdowns at 255 days or less, or track the interval in
-  Home Assistant.
+- **The UV countdown wraps above 255 days.** Each countdown reads one byte. On a J-245 the
+  owner set UV to 365 days and the sensor read 109 (365 − 256). On a Sundance 680 with the
+  same board, the main screen also carries only the low byte, and FC and H2O stop at 180,
+  so only UV is affected. Where a Jacuzzi keeps the ninth bit is not known
+  ([#43](https://github.com/srleach/spa2mqtt/issues/43)). Keep UV at 255 days or less, or
+  track the interval in Home Assistant.
 
 Open questions that a capture or a test at the tub would answer:
 
-1. Where are the filter cycle settings and the heat mode? A capture while they are
-   changed at the topside would settle it.
+1. Where are the filter cycle settings and the heat mode, and how does the topside set
+   the clock? A labelled capture while each is changed at the topside would settle it
+   ([#47](https://github.com/srleach/spa2mqtt/issues/47), with the
+   [capture steps](../protocol.md#6a-setting-values-clock-and-filter-cycles)).
 2. What does *Manual Circulation Call* show, if anything?
 3. What are the button codes for ClearRay and the menu on this tub?
 4. Where is the ninth bit of a countdown above 255 days? A capture while UV is set to

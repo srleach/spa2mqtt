@@ -159,6 +159,19 @@ def test_d2_heating_window(j235: TubDefinition) -> None:
     assert all(r["pump_1_speed"] == "off" for r in rows[277:8752])
 
 
+def test_filter_cycle_active(j235: TubDefinition) -> None:
+    """Inferred field (protocol.md §6a): on from 18:00 tub time in D2, the 18:00 slot of a
+    12 am / 4 cycles schedule, and clear in every raw frame."""
+    path = next(p for p in DECODED if "debug_messages_old" in p.name)
+    rows = [j235.decode_status(j235.decode_payload(f.payload)) for f in _csv_frames(path, j235)]
+    on = [i for i, r in enumerate(rows) if r["filter_cycle_active"]]
+    assert on == list(range(46, 277))
+    assert (rows[45]["hour"], rows[46]["hour"], rows[46]["minute"]) == (17, 18, 0)
+    for raw in (RAW_D1, RAW_D7, RAW_D8):
+        frames = [f for f in frames_of(raw) if f.type == 0xC4]
+        assert not any(j235.decode_status(j235.decode_payload(f.payload))["filter_cycle_active"] for f in frames)
+
+
 # --- per-byte decoding against frames from other tubs (protocol.md §3.3) -----------------
 
 FOREIGN = [

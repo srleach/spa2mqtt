@@ -141,13 +141,18 @@ someone at the topside for the first commands.
 The [J235 limits](jacuzzi-j235.md#known-limits) apply. Two matter most here:
 
 - **Countdowns above 255 days wrap.** The owner set the UV countdown to 365 days and the
-  sensor read 109 (365 − 256). Filter and water countdowns probably behave the same way.
-  Tracked in [#43](https://github.com/srleach/spa2mqtt/issues/43).
+  sensor read 109 (365 − 256). Tracked in
+  [#43](https://github.com/srleach/spa2mqtt/issues/43). On a Sundance 680 with the same
+  board, the main screen carries only the low byte too, and the full value shows only on
+  the UV menu screen. FC and H2O stop at 180 days there, so only UV is affected.
 - **No clock or filter-cycle control.** Set the time and the filter cycles at the topside.
   The owner would like to run longer filter cycles in winter (it gets down to −25 °F) than
-  in summer. That needs the filter-cycle bytes found first: a capture while you change
-  them at the topside would help. See
-  [Contribute a capture](../monitor-and-capture.md#contribute-a-capture).
+  in summer. Tracked in [#47](https://github.com/srleach/spa2mqtt/issues/47). A Sundance
+  680 on the same board part number sets both by stepping through the topside menu, but
+  that has not been captured on a Jacuzzi yet. The
+  [capture steps](../protocol.md#6a-setting-values-clock-and-filter-cycles) say what
+  would help. The *Filter Cycle Active* diagnostic (disabled by default) shows when a
+  scheduled cycle runs.
 
 ## Ideas from the owner's setup
 

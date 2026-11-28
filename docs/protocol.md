@@ -232,7 +232,7 @@ constants), so §5 remains the record of the evidence. The plaintext positions a
 | 22 | minute | Confirmed |
 | 24 | water change days (topside H2O): D8 150, D7 177, D1 177 | Confirmed |
 | 26 | 0 normal screen, 1 temperature-set screen | Confirmed |
-| 27 | UV lamp days (topside UV): D8 148, D7 153, D1 77. Read before as a display code. One byte: a J-245 owner set UV 365 and read 109, so the ninth bit is elsewhere (unknown, [#43](https://github.com/srleach/spa2mqtt/issues/43)) | Confirmed |
+| 27 | UV lamp days (topside UV): D8 148, D7 153, D1 77. Read before as a display code. One byte: a J-245 owner set UV 365 and read 109 ([#43](https://github.com/srleach/spa2mqtt/issues/43)). On the Sundance 680 (board PN 24168_C, the J-245's PN) the main-screen status carries only this low byte, and the high bit appears only on the UV menu value screen, as fold d15 = `(days & 0xFF) ^ (days >> 8)` (GalKar README L676–686, L716; `sundance_680.cpp` L392–406). On the J235 that is plaintext bytes 30/31, which hold which is unknown, and no J235 capture shows a menu value screen. FC and H2O stop at 180 on the 680, so only UV needs a ninth bit | Confirmed (low byte); high bit Consistent with the 680 |
 | 28 | secondary value (meaning unknown) | Hypothesis |
 | 29 | bit 5 follows pump 1 (the flag that HyperActiveJ saw as "+32 while circulating") | Inferred |
 
@@ -262,7 +262,7 @@ Plain codes are shared with the unencrypted Jacuzzi 0x17/0x1A commands:
 | 0x12 | 242 | Light: each press steps off → blend → colours → off (§3.5) | **Confirmed** (D7 t≈294–414) |
 | 0x0F | 239 | ClearRay (UV) / circulation | Hypothesis (HJ, JB). PJ docs say 0x0E (internally inconsistent). Not on the J235 topside. |
 | 0x11 | 241 | Light on/off | Hypothesis. The J235 panel never sent it; its single light button is 0x12. |
-| 0x1E | 254 | Menu | Hypothesis (defined in HJ, never sent; HJ warns against brute-forcing codes) |
+| 0x1E | 254 | Menu | Hypothesis for the J235. Seen from the panel on the Sundance 680 (GalKar README L632) and sent in HyperActiveJ's 780 menu walks (`panel_menu.py` L19). Never seen on a J235 bus. See §6a |
 
 The J235 has no direct "set temperature" command on the encrypted bus. Setpoint changes are made
 by pressing Temp up/down and watching the reported setpoint (§7). (Inferred: SC
@@ -344,12 +344,12 @@ Index = folded byte `d[j]` (Model B). The equivalent Model A bytes are `P[5+2j]`
 | 3 | Menu-editable maintenance value | raw | Unknown | D4: changed 130 → 120 → 118 → 90 as the user edited values in the menu. D2 118, D3 111, D5/D6 101, D7 0x4B (75). SC names d3 "water life remaining days". **Resolved by §3.3:** plaintext byte 6 is the filter change countdown (D8). |
 | 4 | constant 0x05 | – | Unknown | 0x05 in every J235 row, D7 included. HJ's "f4 bit 6 = circulation" never occurs on the J235. |
 | 5 | **Water temperature** | `(d5 ^ 0x02) × 0.5` °C | **Confirmed** | D7: 0x4F → 38.5 °C matches the owner's "display 38.5C" mark (t≈50); flickers 38.0/38.5. D2: a heating curve 37.5 → 38.5 around a 38.0 setpoint. Without the XOR the D2 reading would jump 2.5 °C in 10 min, so the XOR stays and PR 17/19 are refuted. Caveat: `^2` is really `^P[16]` (§3.2), constant in all samples. |
-| 6 | constant 0x20 | – | Hypothesis: heat mode | HJ `DECODING.md`: 32 = AUTO (34 ECO, 36 DAY). 0x20 in every J235 row, D7 included. |
+| 6 | constant 0x20 | – | Hypothesis: heat mode | HJ `DECODING.md` and the Sundance 680: 32 = AUTO (34 ECO, 36 DAY). 0x20 in every J235 row (D1, D2, D7, D8). At D8 the topside read *heat auto*, which fits, but only one value has ever been seen. Plaintext bytes 12 and 13; which of the two carries the mode is unknown. Not exposed (#47). |
 | 7 | **Day of month / month**, packed as `(day << 3) XOR month` | day = `d7 >> 3` **only when month ≤ 7**; month low 3 bits = `d7 & 7`. **Resolved by §3.3:** plaintext byte 14 is the day and byte 15 the month | **Confirmed**; fold ambiguous for months 8–12 | D2–D6 (May) and D1 (16 May) decode exactly. D7 (4 Nov, Wed) has d7 = 0x2B = (4<<3) ^ 11: bit 3 carries both day bit 0 and month bit 3, so the fold cannot separate them (`d7>>3` gives 5). HJ's January 19 reading fits too. Model A (key-stream) might separate them but its per-byte key stream is wrong at these offsets (§3.2). |
 | 8 | **Setpoint** | `d8 × 0.5` °C | **Confirmed** | D7: 0x4D → 38.5 at the "setpoint 38.5c" mark (t≈76); each Temp-up step adds 1 (0.5 °C) up to 0x50 (40.0, t≈469.6); steps back down to 0x4D. |
 | 9 | Year − 2000 | raw | **Confirmed** | 25 in every 2025 J235 row; 26 (0x1A) in D7 (2026); PJ sample 22, HJ sample 23. |
 | 10 | bit 6: **heater on** | `(d10>>6)&1` | **Confirmed** | D7: after raising the setpoint above the water temperature, heater on at t≈512.8 following pump 1 low and d1 bit 5 (§5 d1). D2 rows 1–51: set only while water < setpoint. SC L327; PJ `P[26]` bit 6. |
-| 10 | bit 7 | – | Hypothesis: heater run-on / auto circulation | D2 rows 47–277 (after the heater bit clears, pump 1 still low). Not exercised in D7. PR 17's "pump map" reading of d10 is refuted by D7 (pumps never touch d10). |
+| 10 | bit 7: **filter cycle running** | `(d10>>7)&1`; plaintext byte 21 bit 7 | Inferred | D2: set at exactly 18:00 tub time (row 47) while the heater is still on, and stays set after the heater clears with pump 1 still low, until the log breaks off at 18:16. 18:00 is a slot of the owner's schedule (12 am, 4 cycles a day, 1 h: 00/06/12/18). Clear in every D1/D7/D8 raw frame. The Sundance 680 (same board PN 24168_C as the J-245) has its filter-cycle flag at the same payload position. Byte 21 rather than 20 comes from the 680; D2 is fold-only. Field `filter_cycle_active`, disabled by default. A capture across a scheduled cycle start would confirm it (§6a). PR 17's "pump map" reading of d10 is refuted by D7 (pumps never touch d10). |
 | 11 | Minute | raw | **Confirmed** | [A:clock] against filename epochs; D7 increments once a minute. |
 | 12 | – | raw | Unknown | 175 (18 May), 179 (19 May), 178 (20 May), 0xB1 (177, D7). SC names it "filter life remaining days". **Resolved by §3.3:** plaintext byte 24 is the water change countdown (D8). |
 | 13 | **Display / menu state** | raw | Confirmed (it is display state); individual codes Inferred | D7: 0x99 (153) idle, 0x98 while in set mode, the same frames as d2 bit 5. D4: 99 → 100/109/114 in the menu → 113/112 editing → back. Idle value differs by day (90, 99, 98, 153), so the code space is not fully understood. |
@@ -365,6 +365,44 @@ Index = folded byte `d[j]` (Model B). The equivalent Model A bytes are `P[5+2j]`
 | One frame = one press. Pump buttons cycle off → low → high → off (2-speed pump 1) or off → on → off. | Inferred | PJ L663–700 (plain boards); legacy S2M exposes raw "pump button" presses for this reason. |
 | Send only in the CTS slot for the client's own channel. | Inferred | §4. |
 | There is no acknowledgement. Success is observed only through the next status frames. HJ retries after 2 status frames without change; IR retries after 5, up to 8 attempts. | Inferred | SC L50, L405–430 `CHECKS_BEFORE_RETRY = 2`; IR `sundance_spa.h`. |
+
+## 6a. Setting values: clock and filter cycles
+
+Owners have asked to set the clock and the filter cycles from Home Assistant
+([#47](https://github.com/srleach/spa2mqtt/issues/47)). Nothing in this section is implemented, and
+spa2mqtt sends none of these frames.
+
+| Claim | Status | Evidence |
+|---|---|---|
+| No J235 capture contains a client frame other than a two-byte CC press (codes 0x00, 0x01, 0x02, 0x04, 0x05, 0x12). D7 and D8 contain only the frame types 06, CC, 00, C4 and CA. | **Confirmed** | Frame census of D1, D7 (51 242 frames) and D8 (5 368 frames), 0 CRC errors. |
+| The filter-cycle settings (start, cycles per day, duration) are not in the idle C4 frame in any encoding tested, and no settings frame appears while the panel is idle. | Consistent | Every candidate byte is constant across D1, D7 and D8, and the schedule never changed between them, so a constant byte cannot be ruled out either. On the Sundance 680 the settings appear only on the PF menu screens. |
+| The topside "4" means 4 cycles a day: with 12 am / 4 / 1 h the cycles run at 00:00, 06:00, 12:00 and 18:00 tub time. | Consistent | GalKar README L403, L851; pyjacuzzi `jacuzzi.py` L1462–1464 ("1, 2, 3, 4 or 8"). D2's flag at 18:00 (§5 d10). |
+| The J235 menu uses the 680/780 screen numbers in d13: home 0, PF 7, HEAT 14, FC 17, FC opened 18, FC edit 19. PF goes straight to HEAT, so there is probably no secondary-filter screen. | Inferred (0 and 1 Confirmed, D7) | D4 rows 99–124 (unlabelled), matching GalKar README L703, L715. In D4 an FC value is edited in 10-day steps with d15 carrying the value. |
+| No source has a direct set-time or set-filter message for the encrypted board. | Confirmed (in the sources checked) | pyjacuzzi's encrypt table (`jacuzzi.py` L311–317) leaves out 0x18, and its encrypted transmit was never tested on a board (readme L30). HJ: the factory panel sends only button presses. |
+| The direct setters that do exist are for **plain** boards only: Jacuzzi 0x18 (time and date), 0x1B (primary filter: start, duration, cycles), 0x1C (secondary filter); Balboa 0x21 (time), 0x23 (filter cycles). | Consistent (plain boards) | pyjacuzzi `jacuzzi.py` L596–654, L755–813, `ProlinkMessageTypes.txt` L1232–1267; pybalboa; balboa_worldwide_app. Never seen on the encrypted bus. |
+| Boards of this family can be set by a menu walk: ordinary CC presses (Menu, Warmer, Cooler, Jets 1 to save), checking the screen number in the status after each press. The Sundance 680 sets the clock, the date and the primary filter this way. The 780 sets the time, date and FC/UV/H2O, but not PF. | Consistent (680/780); Hypothesis for the J235 | GalKar README L700–790 ("All 12 combinations … written and read back on the 680"); HJ `panel_menu.py`, `DECODING.md` §3.6, L253–256. |
+
+**Do not send** 0x18, 0x1B, 0x1C, 0x21, 0x23, the requests 0x19 or 0x22, a CC payload longer than
+two bytes, or a button code not seen from a real J235 panel press (including Menu 0x1E and the
+"Menu held" code 0xD1) to an encrypted board. Read the way the board reads CC frames, pyjacuzzi's
+encrypted 0x1B frame decodes to the button code `start_hour ^ 0x3E`. For a 15:00 start that is
+0x31, the 680's "Menu held" code, which releases the panel locks. (Speculative: worked out from
+the code, never observed.)
+
+**Captures that would settle it.** All are receive-only (`tools/capture.py`, with a MARK for every
+press). The owner presses the topside buttons; the bridge sends nothing.
+
+1. **Clock.** Note the time shown, press Menu until TIME, change the hour by one, save each field
+   with Jets 1, then put it back the same way.
+2. **Date.** The same for DATE: change the day by one and back.
+3. **Filter cycles.** Menu to PF, step through start, cycles and duration, change one value (for
+   example 4 cycles to 3), save, then restore it.
+4. **Heat mode.** HEAT Auto → Eco → Day → Auto, saving each.
+5. **A scheduled cycle.** Idle across a cycle start and end on the tub clock, for example 05:55 to
+   07:05 tub time. This confirms `filter_cycle_active`.
+6. **UV above 255 (J-245).** One minute idle with UV at 256 days or more, then open the UV value
+   screen and let it time out without saving. This shows where the J-245 keeps the ninth bit
+   (#43). Saving a new UV value resets the countdown, so note the current value and restore it.
 
 ## 7. Timing
 
@@ -418,8 +456,8 @@ unit flag: PJ upstream `39c2834` explicitly leaves it undetermined for C4. Unit 
 | Area | Known (Confirmed) | Inferred | Unknown / Hypothesis |
 |---|---|---|---|
 | Framing | 0x7E flags, LEN semantics, CRC-8 (0x07/0x02/0x02), no escaping, own flags per frame | Valid LEN range 5–64 | – |
-| Cipher | Per-frame key byte; fold ⇔ key-stream identity; key stream with four corrections (§3.3), shared with the Sundance 780 and another encrypted Jacuzzi; CC `[K, K^0xE0^code]` | – | Key stream at bytes not yet tied to a known field |
-| Status C4 | Hour, minute, day of week, day, month, year, water temp, setpoint, heater, pump 1 running + speed, pump 2, set mode, set screen, cadence, filter / water / UV countdowns (bytes 6, 24, 27) | heat-demand sequence; pump-1 flag in byte 29 | Manual circ; d10.7; d4, d6; heat mode and filter cycle settings; secondary value byte 28; ninth bit of countdowns above 255 days |
+| Cipher | Per-frame key byte; fold ⇔ key-stream identity; key stream with five corrections (§3.3), shared with the Sundance 780 and another encrypted Jacuzzi; CC `[K, K^0xE0^code]` | – | Key stream at bytes not yet tied to a known field |
+| Status C4 | Hour, minute, day of week, day, month, year, water temp, setpoint, heater, pump 1 running + speed, pump 2, set mode, set screen, cadence, filter / water / UV countdowns (bytes 6, 24, 27) | heat-demand sequence; pump-1 flag in byte 29; filter cycle running (byte 21 bit 7) | Manual circ; d4, d6; heat mode and filter cycle settings (§6a); secondary value byte 28; where the J235 keeps the UV ninth bit (on the 680, only on the UV menu screen; #43) |
 | Lights CA | brightness, mode codes, R/G/B positions, ≈ 1 Hz | c9 blend phase | c0, c3, c5, c7, c10–13 |
 | Commands | 0x00 idle, 0x01/0x02 temp, 0x04 pump 1, 0x05 pump 2, 0x12 light; press semantics; set-mode first press | – | ClearRay 0x0F, 0x11, menu 0x1E on J235 |
 | Bus | Channel 0x10 = topside; CTS ≈ 45 Hz, CC on every CTS; 0x00 ≈ 1 Hz; C4 ≈ 3.3 Hz; the board grants a client channel (0x11 to the bridge, D8) | CTS-slot rule | The bytes of the request/ack exchange on J235 (not captured); CTS deadline; 0x04/0x05 semantics |

@@ -368,7 +368,7 @@ FOREIGN = [
         "author's label: 05/18/23 2:40PM, WS 103, WT 102",
     ),
 ]
-STREAM_ADJUST = {5: -8, 14: -8, 15: -8, 22: -8}
+STREAM_ADJUST = {5: -8, 6: -8, 14: -8, 15: -8, 22: -8}  # as definitions/jacuzzi_j235.yaml
 
 
 def keystream(length: int = 33) -> bytes:

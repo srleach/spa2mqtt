@@ -72,6 +72,8 @@ fields:
     {byte: 16, scale: 0.5, status: confirmed, evidence: "protocol.md §3.3, §5 d8; D7 38.5 -> 40.0 -> 38.5"}
   heater:
     {byte: 21, bit: 6, status: confirmed, evidence: "protocol.md §3.3, §5 d10; D7 t~512.8, D2 rows 1-51"}
+  filter_cycle_active:
+    {byte: 21, bit: 7, status: inferred, description: "A filter cycle is running (pump 1 low on the schedule, not for heat)", evidence: "protocol.md §5 d10 bit 7, §6a; D2 (fold-only) set from tub 17:5x through the 18:00 slot of a 12 am / 4 cycles schedule, after the heater clears; clear in every D1/D7/D8 raw frame; byte 21 (not 20) from the Sundance 680 (same board PN 24168_C as the J-245). No labelled capture yet (#47)"}
   pump_1_running:
     {byte: 2, bit: 6, status: confirmed, description: "Pump 1 at any speed (J235 circulates on pump 1 low)", evidence: "protocol.md §3.3, §5 d1; D7 t~90-144"}
   pump_1_high:
@@ -266,6 +268,15 @@ entities:
     unit_of_measurement: d
     state_class: measurement
     entity_category: diagnostic
+  - key: filter_cycle_active
+    component: binary_sensor
+    field: filter_cycle_active
+    name: Filter Cycle Active
+    description: A scheduled filter cycle is running. Inferred, not yet confirmed by a labelled capture.
+    icon: mdi:air-filter
+    device_class: running
+    entity_category: diagnostic
+    enabled_by_default: false
   - key: set_mode_active
     component: binary_sensor
     field: set_mode

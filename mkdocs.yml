@@ -93,6 +93,7 @@ nav:
       - Portainer: install/portainer.md
   - Tub guides:
       - Jacuzzi J235: tubs/jacuzzi-j235.md
+      - Jacuzzi J-245 (ESPHome): tubs/jacuzzi-j245.md
       - Jacuzzi J345 (ProLink): tubs/jacuzzi-j345.md
   - ESPHome:
       - Overview: esphome/index.md

@@ -34,7 +34,7 @@ For both options:
 
 - A supported tub. Today that is the Jacuzzi J235 (`jacuzzi_j235`, see the
   [J235 guide](tubs/jacuzzi-j235.md)), the Jacuzzi J-245, which an owner runs with the
-  same definition, and, with the MQTT
+  same definition (see the [J-245 guide](tubs/jacuzzi-j245.md)), and, with the MQTT
   bridge only, the Jacuzzi J345 (`jacuzzi_j345`). Other tubs need a
   [tub definition](tub-definitions.md).
 - Access to the RS485 header on the spa control board. The header is intended for a

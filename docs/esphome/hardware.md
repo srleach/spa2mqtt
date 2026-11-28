@@ -36,7 +36,7 @@ You can use one of two hardware options.
 === "Waveshare ESP32-S3-RS485-CAN"
 
     An owner runs this board on a Jacuzzi J-245
-    ([J-245 notes](../tubs/jacuzzi-j235.md#jacuzzi-j-245)). It has an ESP32-S3 and an
+    ([J-245 notes](../tubs/jacuzzi-j245.md)). It has an ESP32-S3 and an
     isolated RS485 transceiver. The reported settings:
 
     ```yaml

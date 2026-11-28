@@ -45,7 +45,7 @@ temperature setpoint still appear in Home Assistant, but they show as unavailabl
 | Model | Board | Definition | Status |
 |---|---|---|---|
 | Jacuzzi J235 (2018) | Encrypted (C4/CC frames) | `jacuzzi_j235` | Sensors confirmed against labelled captures. Transmit runs on the project's tub through the MQTT bridge. See the [J235 guide](tubs/jacuzzi-j235.md). |
-| Jacuzzi J-245 (2021) | Encrypted (C4/CC frames) | `jacuzzi_j235` | Owner report with the ESPHome component v2.3.1: the sensors match the topside and the Light button works. See [Jacuzzi J-245](tubs/jacuzzi-j235.md#jacuzzi-j-245). |
+| Jacuzzi J-245 (2021) | Encrypted (C4/CC frames) | `jacuzzi_j235` | Owner report with the ESPHome component v2.3.1: the sensors match the topside and the Light button works. See [Jacuzzi J-245](tubs/jacuzzi-j245.md). |
 | Jacuzzi J345 (J-300 series) | Plain (0x16 frames) via the ProLink module | `jacuzzi_j345` | MQTT bridge only. Decoded from the owner's captures; transmit reproduces captured pyjacuzzi frames; not yet run against the tub by this project. See the [J345 guide](tubs/jacuzzi-j345.md). |
 
 To add your tub, see [Monitor and capture](monitor-and-capture.md) and

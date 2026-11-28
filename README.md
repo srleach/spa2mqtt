@@ -83,7 +83,7 @@ Every merge to `main` creates a semver release tag `vX.Y.Z` and a multi-arch ima
 | Model | Board | Definition | Status |
 |---|---|---|---|
 | Jacuzzi J235 (2018) | encrypted (C4/CC) | `jacuzzi_j235` | Sensors confirmed against labelled captures; transmit runs on the project's tub through the MQTT bridge. [Guide](https://seanrleach.co.uk/spa2mqtt/tubs/jacuzzi-j235/) |
-| Jacuzzi J-245 (2021) | encrypted (C4/CC) | `jacuzzi_j235` | Owner report, ESPHome v2.3.1: sensors match the topside and the Light button works. [Report](https://github.com/srleach/spa2mqtt/discussions/42), [notes](https://seanrleach.co.uk/spa2mqtt/tubs/jacuzzi-j235/#jacuzzi-j-245) |
+| Jacuzzi J-245 (2021) | encrypted (C4/CC) | `jacuzzi_j235` | Owner report, ESPHome v2.3.1: sensors match the topside and the Light button works. [Report](https://github.com/srleach/spa2mqtt/discussions/42), [notes](https://seanrleach.co.uk/spa2mqtt/tubs/jacuzzi-j245/) |
 | Jacuzzi J345 (J-300 series) | plain (0x16) via ProLink | `jacuzzi_j345` | Bridge only. Decoded from the owner's captures; transmit reproduces captured pyjacuzzi frames; not yet run against the tub by this project. [Guide](https://seanrleach.co.uk/spa2mqtt/tubs/jacuzzi-j345/) |
 
 The documentation lists the [tested hardware](https://seanrleach.co.uk/spa2mqtt/#tested-hardware):

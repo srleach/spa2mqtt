@@ -69,7 +69,7 @@ See [Tub definitions](../tub-definitions.md) for the file format.
 !!! warning "Transmit has one report from a real tub"
     The transmit path works against a simulated control board in the test suite. One owner
     reports the **Light Button** working on a Jacuzzi J-245 with v2.3.1
-    ([J-245 notes](../tubs/jacuzzi-j235.md#jacuzzi-j-245)). The other buttons and the
+    ([J-245 notes](../tubs/jacuzzi-j245.md)). The other buttons and the
     setpoint number have not been reported on a real tub through the component. Leave
     `transmit: false` unless you want to help test it, and watch the tub when you first
     send a command.

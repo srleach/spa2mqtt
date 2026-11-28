@@ -260,9 +260,11 @@ because the token stays in `secrets.yaml` and out of the device file. Switch bac
 
 ## Enable transmit
 
-!!! warning "Untested on a real tub"
-    The transmit path is tested against a simulated control board only. Enable it only if you
-    accept that risk, and stay near the tub the first time.
+!!! warning "Little real-tub testing"
+    The transmit path is tested against a simulated control board. On a real tub, one owner
+    reports the **Light Button** working on a Jacuzzi J-245
+    ([J-245 notes](../tubs/jacuzzi-j235.md#jacuzzi-j-245)). Enable it only if you accept
+    that risk, and stay near the tub the first time.
 
 With `transmit: false`, the buttons and the **Temperature Set Control** number appear in Home
 Assistant but do nothing. The log shows

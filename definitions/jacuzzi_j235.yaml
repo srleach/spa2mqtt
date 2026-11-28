@@ -97,7 +97,7 @@ fields:
   water_change_days:
     {byte: 24, status: confirmed, description: "Topside H2O: days until the water change", evidence: "protocol.md §3.3; D8 150 = topside H2O just set to 150; D7 177"}
   uv_days:
-    {byte: 27, status: confirmed, description: "Topside UV: days until the ClearRay UV lamp change. Read before as a display code (0x99 = 153 in D7)", evidence: "protocol.md §3.3; D8 148 = topside UV 148; D7 153 five days earlier"}
+    {byte: 27, status: confirmed, description: "Topside UV: days until the ClearRay UV lamp change. Read before as a display code (0x99 = 153 in D7). One byte: above 255 days it reads 256 lower", evidence: "protocol.md §3.3; D8 148 = topside UV 148; D7 153 five days earlier; J-245 owner report (discussion #42): UV 365 reads 109"}
   secondary_value_raw:
     {byte: 28, status: hypothesis, description: "Unknown counter (the pump-1 flag is a separate byte now)", evidence: "protocol.md §3.3, §5 d14"}
   light_on:

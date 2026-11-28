@@ -44,11 +44,38 @@ temperature setpoint still appear in Home Assistant, but they show as unavailabl
 
 | Model | Board | Definition | Status |
 |---|---|---|---|
-| Jacuzzi J235 (2018) | Encrypted (C4/CC frames) | `jacuzzi_j235` | Sensors confirmed against labelled captures. The transmit path is tested against a simulated board, not yet against the tub. See the [J235 guide](tubs/jacuzzi-j235.md). |
+| Jacuzzi J235 (2018) | Encrypted (C4/CC frames) | `jacuzzi_j235` | Sensors confirmed against labelled captures. Transmit runs on the project's tub through the MQTT bridge. See the [J235 guide](tubs/jacuzzi-j235.md). |
+| Jacuzzi J-245 (2021) | Encrypted (C4/CC frames) | `jacuzzi_j235` | Owner report with the ESPHome component v2.3.1: the sensors match the topside and the Light button works. See [Jacuzzi J-245](tubs/jacuzzi-j235.md#jacuzzi-j-245). |
 | Jacuzzi J345 (J-300 series) | Plain (0x16 frames) via the ProLink module | `jacuzzi_j345` | MQTT bridge only. Decoded from the owner's captures; transmit reproduces captured pyjacuzzi frames; not yet run against the tub by this project. See the [J345 guide](tubs/jacuzzi-j345.md). |
 
 To add your tub, see [Monitor and capture](monitor-and-capture.md) and
 [Tub definitions](tub-definitions.md).
+
+## Tested hardware
+
+These combinations have run spa2mqtt. *Project* means the project's own tub. *Owner
+report* means another owner's result, without captures in the repository. Post your own
+result as a [discussion](https://github.com/srleach/spa2mqtt/discussions), with the
+board label if you can read it.
+
+### Tubs and control boards
+
+| Tub | Control board (mainboard) | Definition | Path | Read | Transmit | Source |
+|---|---|---|---|---|---|---|
+| Jacuzzi J235 (2018) | Encrypted J-200 series board. Part number not recorded | `jacuzzi_j235` | MQTT bridge, EW11A | Every sensor, against labelled captures | Channel claim, buttons, setpoint and switches | Project |
+| Jacuzzi J-245 (2021) | Jacuzzi Products Co. PN 24168_C, sticker 6600-268, "J-100/J200/SD680 60Hz V2.06" | `jacuzzi_j235` | ESPHome v2.3.1 | Temperatures, heater, pumps, circulation, countdowns. UV wraps above 255 days ([#43](https://github.com/srleach/spa2mqtt/issues/43)) | Light button | [Owner report](https://github.com/srleach/spa2mqtt/discussions/42) |
+| Jacuzzi J345 (J-300 series) | Plain (0x16 frames) board, through the Jacuzzi ProLink module | `jacuzzi_j345` | MQTT bridge, ProLink TCP | Decoded from the owner's captures | Reproduces captured pyjacuzzi frames. Not run by this project | Owner captures |
+
+### Adapters and ESP32 boards
+
+| Board | Used for | Settings | Tested on | Notes |
+|---|---|---|---|---|
+| Elfin EW11A | MQTT bridge, RS485 to TCP | TCP server, port `8899`, transparent, 115200 8N1 | J235 (project) | One TCP client at a time. It phones home regularly, and that cannot be turned off |
+| Waveshare ESP32-S3-RS485-CAN | ESPHome | TX GPIO17, RX GPIO18, `flow_control_pin` GPIO21, termination jumpers off | J-245 (owner report) | Isolated RS485. Powered from the panel socket's 12 V on that tub |
+| Waveshare ESP32-S3-ETH-8DI-8RO | ESPHome | TX GPIO17, RX GPIO18, no `flow_control_pin` | No result recorded | The board in the project's [example device file](https://github.com/srleach/spa2mqtt/blob/main/esphome/example-jacuzzibridge-esp.yaml) |
+| Jacuzzi ProLink module | MQTT bridge, J345 only | TCP port `4257`, no adapter | J345 (owner captures) | |
+
+See [Hardware and wiring](esphome/hardware.md) for wiring and power.
 
 ## Credits
 

@@ -23,6 +23,9 @@
 #ifdef USE_NUMBER
 #include "esphome/components/number/number.h"
 #endif
+#ifdef USE_SWITCH
+#include "esphome/components/switch/switch.h"
+#endif
 
 namespace esphome {
 namespace spa_bus {
@@ -52,6 +55,23 @@ class SpaNumber : public number::Number {
 
  protected:
   void control(float value) override;
+  SpaBus *parent_{nullptr};
+  size_t index_{0};
+};
+#endif
+
+#ifdef USE_SWITCH
+// The switch's state is the tub's field, published by SpaBus. write_state() only sets a target
+// for the toggle controller; it never publishes the requested state itself.
+class SpaSwitch : public switch_::Switch {
+ public:
+  void set_parent(SpaBus *parent, size_t switch_index) {
+    parent_ = parent;
+    index_ = switch_index;
+  }
+
+ protected:
+  void write_state(bool state) override;
   SpaBus *parent_{nullptr};
   size_t index_{0};
 };
@@ -93,9 +113,15 @@ class SpaBus : public Component, public uart::UARTDevice {
                          float max, uint16_t confirm_frames, uint16_t max_attempts);
 #endif
 
+#ifdef USE_SWITCH
+  void register_switch(SpaSwitch *s, size_t field, int off_field, int progress_field, uint8_t code,
+                       uint16_t confirm_frames, uint8_t max_presses);
+#endif
+
   // --- commands (no-ops with a warning unless transmit is enabled) ---
   bool press(uint8_t code);
   bool set_setpoint(size_t setpoint_index, float value);
+  bool set_switch(size_t switch_index, bool on);
 
   void setup() override;
   void loop() override;
@@ -131,6 +157,10 @@ class SpaBus : public Component, public uart::UARTDevice {
 #endif
 #ifdef USE_NUMBER
   std::vector<std::pair<size_t, SpaNumber *>> numbers_;  // (field, entity), index = setpoint index
+#endif
+#ifdef USE_SWITCH
+  std::vector<std::pair<size_t, SpaSwitch *>> switches_;  // (field, entity), index = switch index
+  void log_switch_actions_();
 #endif
 };
 

@@ -48,10 +48,10 @@ All controls are unavailable until you [enable transmit](#enable-transmit).
 | Temperature Increment, Temperature Decrement | One press of Temp up or Temp down. The first press only opens the set screen |
 | Temperature Set Control | Presses Temp up or down until the setpoint matches. Range 20 to 40 °C, step 0.5 |
 | Pump 1 Button, Pump 2 Button, Light Button | One press of that topside button. Pump 1 steps off, low, high, off |
-| Pump 1 (switch) | The jets. Presses Pump 1 until pump 1 is on high, or off. MQTT bridge only |
-| Pump 1 Low (switch) | Pump 1 low speed. Its "off" is pump 1 fully off, so from low it steps through high to off. MQTT bridge only |
-| Pump 2 (switch) | Presses Pump 2 when it is not already in the state you chose. MQTT bridge only |
-| Light (switch) | Presses Light until the light is on or off, about 7.5 s between presses. MQTT bridge only |
+| Pump 1 (switch) | The jets. Presses Pump 1 until pump 1 is on high, or off |
+| Pump 1 Low (switch) | Pump 1 low speed. Its "off" is pump 1 fully off, so from low it steps through high to off |
+| Pump 2 (switch) | Presses Pump 2 when it is not already in the state you chose |
+| Light (switch) | Presses Light until the light is on or off, about 7.5 s between presses |
 
 The button codes (`0x01`, `0x02`, `0x04`, `0x05`, `0x12`) were confirmed from the
 topside's own presses in a capture. The bridge sends the same codes.
@@ -134,9 +134,8 @@ Follow [ESPHome](../esphome/index.md): [Hardware and wiring](../esphome/hardware
 [`esphome/packages/jacuzzi_j235.yaml`](https://github.com/srleach/spa2mqtt/blob/main/esphome/packages/jacuzzi_j235.yaml)
 lists every J235 entity the component supports.
 
-The component decodes the status frame and the lights frame, so *Light Mode* is the same
-as on the MQTT bridge. It has none of the switches yet. The buttons and *Temperature Set
-Control* are the same.
+The component decodes the status frame and the lights frame, and it has the same buttons,
+switches, *Temperature Set Control* and *Light Mode* as the MQTT bridge.
 
 ## Upgrade from the v1 bridge
 
@@ -236,8 +235,6 @@ accepts one client. See [Monitor and capture](../monitor-and-capture.md) for bot
 - **The light has one button.** A press within a few seconds of the last one steps the
   colour. A press after a pause turns the light off. The *Light* switch waits about
   7.5 s between presses for that reason. There is no direct colour or brightness command.
-- **ESPHome has no switches yet.** The pump and light switches are MQTT bridge only. Use
-  the buttons.
 - **Countdowns above 255 days wrap.** The FC, H2O and UV sensors each read one byte. On a
   J-245 the owner set UV to 365 days and the sensor read 109 (365 − 256). Where the
   board keeps the ninth bit is not known

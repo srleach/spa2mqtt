@@ -298,4 +298,34 @@ int SetpointController::on_status(bool valid, float setpoint, int set_mode, bool
   return setpoint < target ? up : down;
 }
 
+ToggleAction ToggleController::on_status(int state, const FieldValue &progress, int off_state, bool press_queued) {
+  last = ToggleAction::NONE;
+  if (off_state >= 0 && target == 0) state = off_state;
+  if (target < 0 || state < 0) return last;
+  if (state == target) {
+    last = presses ? ToggleAction::DONE : ToggleAction::NONE;
+    cancel();
+    return last;
+  }
+  if (pending_) {
+    if (press_queued) return last;  // not sent yet: nothing to judge
+    if (progress == progress_at_press_) {
+      if (wait_ > 0) wait_--;
+      if (wait_ > 0) return last;
+    }
+    pending_ = false;  // the press stepped the state, or had no visible effect
+  }
+  if (presses >= max_presses) {
+    cancel();
+    last = ToggleAction::GAVE_UP;
+    return last;
+  }
+  presses++;
+  pending_ = true;
+  wait_ = confirm_frames;
+  progress_at_press_ = progress;
+  last = ToggleAction::PRESS;
+  return last;
+}
+
 }  // namespace spa_proto

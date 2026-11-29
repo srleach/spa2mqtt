@@ -123,3 +123,65 @@ def test_generator_skips_bridge_only_definitions() -> None:
     assert "skipped jacuzzi_j345.yaml" in proc.stdout
     assert not (ROOT / "esphome" / "packages" / "jacuzzi_j345.yaml").exists()
     assert (ROOT / "esphome" / "packages" / "jacuzzi_j235.yaml").is_file()
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_cpp_toggle_controller_matches_python(replay_binary: Path, seed: int) -> None:
+    """Random status sequences through spa2mqtt.tub.control.ToggleController and its C++ port
+    (the ESPHome switches) give the same presses, completions and give-ups."""
+    import random
+
+    from spa2mqtt.tub.control import ToggleController
+
+    rng = random.Random(seed)
+    confirm, max_presses = rng.randint(1, 6), rng.randint(1, 4)
+    presses: list[int] = []
+    py = ToggleController(lambda: presses.append(1), confirm_frames=confirm, max_presses=max_presses)
+    script: list[str] = []
+    expected: list[str] = []
+    state, progress = rng.randint(0, 1), rng.randint(0, 2)
+    for _ in range(400):
+        r = rng.random()
+        if r < 0.06:
+            on = rng.randint(0, 1)
+            script.append(f"T {on}")
+            py.set_target(bool(on))
+            continue
+        if r < 0.08:
+            script.append("C")
+            py.cancel()
+            continue
+        if rng.random() < 0.3:
+            state = rng.randint(0, 1)
+        if rng.random() < 0.3:
+            progress = rng.randint(0, 2)
+        has_progress = seed % 2 == 0
+        off = rng.choice([-1, 0, 1]) if seed % 3 == 0 else -1
+        unknown = rng.random() < 0.05
+        queued = int(rng.random() < 0.15)
+        s_state = -1 if unknown else state
+        s_progress = progress if has_progress else -1
+        script.append(f"S {s_state} {s_progress} {off} {queued}")
+        before, target_before = len(presses), py.target
+        py._press_queued = lambda q=queued: bool(q)
+        py.on_status(
+            None if unknown else bool(state), s_progress if has_progress else None, None if off < 0 else bool(off)
+        )
+        if len(presses) > before:
+            action = "P"
+        elif target_before is not None and py.target is None:
+            effective = off if (target_before is False and off >= 0) else s_state
+            # reached: "done" only if it took presses; not reached: gave up
+            action = ("D" if py.presses else "-") if effective == int(target_before) else "G"
+        else:
+            action = "-"
+        expected.append(f"{action} {-1 if py.target is None else int(py.target)}")
+    proc = subprocess.run(
+        [str(replay_binary), "--toggle", str(confirm), str(max_presses)],
+        input="\n".join(script) + "\n",
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    got = proc.stdout.splitlines()
+    assert got == expected

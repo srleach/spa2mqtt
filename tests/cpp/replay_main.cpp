@@ -2,8 +2,13 @@
 // Usage: replay <capture.log>   prints one line per changed field per decoded frame (status or
 // an extra frame such as the J235 lights):
 //   <status_frame_index> <field_index> <B|N|E|-> <value>
+// replay --toggle <confirm_frames> <max_presses>   drives a ToggleController from stdin:
+//   "T 1" / "T 0" set the target, "C" cancels,
+//   "S <state> <progress> <off_state> <queued>" is one status frame (-1 = unknown / none);
+//   prints one line per S: "<P|D|G|-> <target>" (press, done, gave up, nothing).
 // plus self-checks of the codec and bus state machine (exit code != 0 on failure).
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -91,11 +96,58 @@ static int self_checks() {
   CHECK(sm.on_status(true, 38.5f, 1) == 0x01);   // set mode opened: step immediately
   CHECK(sm.wake_presses == 1);
   CHECK(sm.on_status(true, 39.0f, 1) == -1 && !sm.has_target);
+
+  // Toggle: press, wait confirm_frames for the state to follow, retry, give up.
+  ToggleController t;
+  t.confirm_frames = 2;
+  t.max_presses = 2;
+  const FieldValue none;
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::NONE);  // no target
+  t.set_target(true);
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::PRESS);
+  CHECK(t.on_status(0, none, -1, true) == ToggleAction::NONE);   // queued: not judged
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::NONE);  // waiting
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::PRESS); // no effect: retry
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::NONE);
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::GAVE_UP && t.target == -1);
+  t.set_target(true);
+  CHECK(t.on_status(0, none, -1, false) == ToggleAction::PRESS);
+  CHECK(t.on_status(1, none, -1, false) == ToggleAction::DONE && t.target == -1);
+  return 0;
+}
+
+static int toggle_driver(int confirm, int max_presses) {
+  ToggleController t;
+  t.confirm_frames = static_cast<uint16_t>(confirm);
+  t.max_presses = static_cast<uint8_t>(max_presses);
+  std::string cmd;
+  while (std::cin >> cmd) {
+    if (cmd == "T") {
+      int on;
+      std::cin >> on;
+      t.set_target(on != 0);
+    } else if (cmd == "C") {
+      t.cancel();
+    } else if (cmd == "S") {
+      int state, progress, off, queued;
+      std::cin >> state >> progress >> off >> queued;
+      FieldValue p;
+      if (progress >= 0) {
+        p.valid = true;
+        p.kind = FieldKind::NUMBER;
+        p.number = static_cast<float>(progress);
+      }
+      const ToggleAction a = t.on_status(state, p, off, queued != 0);
+      const char c = a == ToggleAction::PRESS ? 'P' : a == ToggleAction::DONE ? 'D' : a == ToggleAction::GAVE_UP ? 'G' : '-';
+      std::printf("%c %d\n", c, t.target);
+    }
+  }
   return 0;
 }
 
 int main(int argc, char **argv) {
   if (int rc = self_checks()) return rc;
+  if (argc >= 4 && std::strcmp(argv[1], "--toggle") == 0) return toggle_driver(std::atoi(argv[2]), std::atoi(argv[3]));
   if (argc < 2) return 0;
   SpaCore core;
   setup(&core);

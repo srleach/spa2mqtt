@@ -129,6 +129,27 @@ number:
   entity: temperature_set_control
   name: Temperature Set Control
   mode: SLIDER
+switch:
+- platform: spa_bus
+  id: spa_pump_1_switch
+  entity: pump_1_switch
+  name: Pump 1
+  icon: mdi:pump
+- platform: spa_bus
+  id: spa_pump_1_low_switch
+  entity: pump_1_low_switch
+  name: Pump 1 Low
+  icon: mdi:pump
+- platform: spa_bus
+  id: spa_pump_2_switch
+  entity: pump_2_switch
+  name: Pump 2
+  icon: mdi:pump
+- platform: spa_bus
+  id: spa_light_switch
+  entity: light_switch
+  name: Light
+  icon: mdi:lightbulb
 text_sensor:
 - platform: spa_bus
   id: spa_pump_1_speed

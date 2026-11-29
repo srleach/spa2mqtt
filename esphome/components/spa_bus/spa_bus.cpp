@@ -22,6 +22,46 @@ void SpaNumber::control(float value) {
   if (this->parent_ != nullptr) this->parent_->set_setpoint(this->index_, value);
 }
 
+#ifdef USE_SWITCH
+void SpaSwitch::write_state(bool state) {
+  if (this->parent_ == nullptr || !this->parent_->set_switch(this->index_, state)) {
+    this->publish_state(this->state);  // refused: show the tub's state again
+  }
+}
+
+void SpaBus::register_switch(SpaSwitch *s, size_t field, int off_field, int progress_field, uint8_t code,
+                             uint16_t confirm_frames, uint8_t max_presses) {
+  spa_proto::SpaCore::SwitchBinding b{field, off_field, progress_field, code, {}};
+  b.ctl.confirm_frames = confirm_frames;
+  b.ctl.max_presses = max_presses;
+  s->set_parent(this, this->core_.switches.size());
+  this->core_.switches.push_back(b);
+  this->switches_.push_back({field, s});
+}
+
+bool SpaBus::set_switch(size_t index, bool on) {
+  if (!this->transmit_) {
+    ESP_LOGW(TAG, "transmit disabled (spa_bus.transmit: false); ignoring switch %s", on ? "on" : "off");
+    return false;
+  }
+  if (index >= this->core_.switches.size()) return false;
+  this->core_.switches[index].ctl.set_target(on);
+  ESP_LOGI(TAG, "switch %u target %s", static_cast<unsigned>(index), on ? "on" : "off");
+  return true;
+}
+
+void SpaBus::log_switch_actions_() {
+  for (size_t i = 0; i < this->core_.switches.size(); i++) {
+    const auto &ctl = this->core_.switches[i].ctl;
+    const char *name = this->switches_[i].second->get_name().c_str();
+    if (ctl.last == spa_proto::ToggleAction::PRESS) ESP_LOGD(TAG, "%s: press %u", name, ctl.presses);
+    else if (ctl.last == spa_proto::ToggleAction::DONE) ESP_LOGI(TAG, "%s: reached its target", name);
+    else if (ctl.last == spa_proto::ToggleAction::GAVE_UP)
+      ESP_LOGW(TAG, "%s: state did not follow after %u presses; giving up", name, ctl.max_presses);
+  }
+}
+#endif
+
 void SpaBus::register_setpoint(SpaNumber *n, size_t field, int mode_field, uint8_t up, uint8_t down, float step,
                                float min, float max, uint16_t confirm_frames, uint16_t max_attempts) {
   spa_proto::SetpointController sp;
@@ -95,6 +135,9 @@ void SpaBus::handle_frame_(const spa_proto::Frame &frame) {
   if (decoded == spa_proto::Decoded::EXTRA) {
     this->publish_(false);  // lights: only that frame's fields are marked changed
   } else if (decoded == spa_proto::Decoded::STATUS) {
+#ifdef USE_SWITCH
+    this->log_switch_actions_();
+#endif
     this->last_status_ms_ = millis();
     if (!this->online_) {
       this->online_ = true;
@@ -141,6 +184,10 @@ void SpaBus::publish_(bool force) {
     else if (v.text != nullptr) b.second->publish_state(*v.text);
     else b.second->publish_state(to_string(static_cast<int>(v.number)));
   }
+#endif
+#ifdef USE_SWITCH
+  for (auto &b : this->switches_)
+    if ((force || changed[b.first]) && values[b.first].valid) b.second->publish_state(values[b.first].b);
 #endif
 #ifdef USE_NUMBER
   for (auto &b : this->numbers_)

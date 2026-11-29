@@ -133,11 +133,12 @@ text_sensor:
 | `text_sensor` | `pump_1_speed`, `light_mode` |
 | `button` | `temperature_increment`, `temperature_decrement`, `pump_1_button`, `pump_2_button`, `light_button` |
 | `number` | `temperature_set_control` |
+| `switch` | `pump_1_switch`, `pump_1_low_switch`, `pump_2_switch`, `light_switch` |
 
 The component decodes the lights frame as well as the status frame, so *Light Mode* reads
-the same as on the MQTT bridge. The *Pump 1*, *Pump 1 Low*, *Pump 2* and *Light* switches
-are not available here yet: the component has no switch platform. Use the pump and light
-buttons.
+the same as on the MQTT bridge. The switches work as on the bridge: each presses its button
+and reads the state back until it matches, and gives up after a few presses. A switch shows
+the tub's state, not the state you asked for, and it never presses anything at boot.
 
 Keep the `name` values from the package if you want the same entity IDs as the MQTT bridge.
 

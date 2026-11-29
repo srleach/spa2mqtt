@@ -60,8 +60,10 @@ See [Tub definitions](../tub-definitions.md) for the file format.
   holds a current value.
 - Receive-only by default. The component sends nothing to the tub until you set
   `transmit: true`.
-- With transmit on: topside button presses (temperature up and down, pumps, light) and a
-  setpoint number that steps the temperature to a target.
+- *Light Mode* from the lights frame.
+- With transmit on: topside button presses (temperature up and down, pumps, light), a
+  setpoint number that steps the temperature to a target, and pump and light switches that
+  press until the tub reads the state you chose.
 - Optional `flow_control_pin` for RS485 transceivers that need a direction pin.
 
 ## Limits

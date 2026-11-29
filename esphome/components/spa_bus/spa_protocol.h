@@ -158,6 +158,37 @@ class SetpointController {
   int mode_at_press_{-1};
 };
 
+enum class ToggleAction : uint8_t { NONE, PRESS, DONE, GAVE_UP };
+
+// Port of spa2mqtt.tub.control.ToggleController: drive an on/off state with a toggle button by
+// pressing and reading the state back. Called on every status frame.
+class ToggleController {
+ public:
+  uint16_t confirm_frames{10};
+  uint8_t max_presses{3};
+  int target{-1};  // -1 none, 0 off, 1 on
+  uint8_t presses{0};
+  ToggleAction last{ToggleAction::NONE};
+
+  void set_target(bool on) {
+    target = on ? 1 : 0;
+    presses = 0;
+    pending_ = false;
+  }
+  void cancel() {
+    target = -1;
+    pending_ = false;
+  }
+  // state / off_state: -1 unknown (or no off field), 0/1 the field's value. progress: the
+  // progress field's value (an invalid value when the switch has none). PRESS means press now.
+  ToggleAction on_status(int state, const FieldValue &progress, int off_state, bool press_queued);
+
+ private:
+  bool pending_{false};
+  uint16_t wait_{0};
+  FieldValue progress_at_press_;
+};
+
 }  // namespace spa_proto
 
 namespace spa_proto {
@@ -250,6 +281,14 @@ class SpaCore {
       const int code = sp.ctl.on_status(v.valid && v.kind == FieldKind::NUMBER, v.number, mode, !bus.queue.empty());
       if (code >= 0) bus.enqueue_press(static_cast<uint8_t>(code));
     }
+    // Switches read the merged values: a field may come from an extra frame (the lights).
+    for (auto &sw : switches) {
+      const FieldValue none;
+      const ToggleAction a = sw.ctl.on_status(bool_of_(sw.field), sw.progress_field >= 0 ? values[sw.progress_field] : none,
+                                              sw.off_field >= 0 ? bool_of_(static_cast<size_t>(sw.off_field)) : -1,
+                                              !bus.queue.empty());
+      if (a == ToggleAction::PRESS) bus.enqueue_press(sw.code);
+    }
     return Decoded::STATUS;
   }
 
@@ -262,6 +301,14 @@ class SpaCore {
     SetpointController ctl;
   };
   std::vector<SetpointBinding> setpoints;
+  struct SwitchBinding {
+    size_t field;
+    int off_field;       // -1: "off" is reached when field reads false
+    int progress_field;  // -1: none
+    uint8_t code;        // the toggle button
+    ToggleController ctl;
+  };
+  std::vector<SwitchBinding> switches;
   BusClient bus;
   uint32_t status_frames{0};
   uint32_t bad_status_frames{0};
@@ -277,6 +324,11 @@ class SpaCore {
     uint32_t seen;
   };
   std::vector<ExtraFrame> extra_frames_;
+
+  int bool_of_(size_t field) const {
+    const FieldValue &v = values[field];
+    return (v.valid && v.kind == FieldKind::BOOL) ? (v.b ? 1 : 0) : -1;
+  }
 
   // Decode the fields of one frame (0 = status, n = extra frame n). Fields of other frames keep
   // their values and are marked unchanged, so publish(false) sends only this frame's changes.

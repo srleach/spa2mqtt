@@ -79,6 +79,7 @@ struct FieldDef {
   float offset{0.0f};
   std::vector<uint32_t> invalid;
   std::vector<std::pair<uint32_t, std::string>> map;
+  uint8_t frame{0};  // 0 = the status frame, n = the n-th extra frame (SpaCore::add_extra_frame)
 
   FieldKind kind() const {
     if (bit >= 0) return FieldKind::BOOL;
@@ -163,8 +164,9 @@ namespace spa_proto {
 
 inline FieldDef make_field(uint8_t byte, uint8_t length, uint32_t xor_, int8_t bit, uint8_t shift, uint32_t mask,
                            bool has_scale, float scale, float offset, std::vector<uint32_t> invalid,
-                           std::vector<std::pair<uint32_t, std::string>> map) {
+                           std::vector<std::pair<uint32_t, std::string>> map, uint8_t frame = 0) {
   FieldDef f;
+  f.frame = frame;
   f.byte = byte;
   f.length = length;
   f.xor_ = xor_;
@@ -178,6 +180,9 @@ inline FieldDef make_field(uint8_t byte, uint8_t length, uint32_t xor_, int8_t b
   f.map = std::move(map);
   return f;
 }
+
+// What SpaCore::on_frame decoded from a frame.
+enum class Decoded : uint8_t { NONE, STATUS, EXTRA };
 
 // Everything except I/O and entities: definition tables, decoder, bus and setpoint state.
 // SpaBus (ESPHome) and the host test both drive this class.
@@ -197,6 +202,13 @@ class SpaCore {
     bus.config.magic[1] = m1;
     bus.config.dormant_threshold = threshold;
   }
+  // A frame other than the status frame that carries fields (J235: the CA lights frame), decoded
+  // with the pairwise fold. Fields with frame = n (1-based, in call order) index it. Mirrors
+  // TubDefinition.extra_frames / decode_frame in the Python bridge.
+  uint8_t add_extra_frame(uint8_t type, uint8_t length) {
+    extra_frames_.push_back({type, length, 0});
+    return static_cast<uint8_t>(extra_frames_.size());
+  }
   size_t add_field(FieldDef f) {
     fields.push_back(std::move(f));
     values.emplace_back();
@@ -205,12 +217,14 @@ class SpaCore {
   }
   void set_transmit(bool enabled) { bus.transmit_enabled = enabled; }
 
-  // Process one frame. Returns true if it was a valid status frame (values/changed updated).
+  // Process one frame. Returns STATUS for a valid status frame and EXTRA for a valid extra
+  // frame (values/changed updated; changed is set only for that frame's fields), else NONE.
   // Frames to transmit are appended to tx (always empty unless transmit is enabled).
-  bool on_frame(const Frame &f, std::vector<Frame> &tx) {
+  Decoded on_frame(const Frame &f, std::vector<Frame> &tx) {
     auto out = bus.handle(f);
     tx.insert(tx.end(), out.begin(), out.end());
-    if (f.type != status_type_ || f.mid != 0xAF) return false;
+    if (f.mid != 0xAF) return Decoded::NONE;
+    if (f.type != status_type_) return on_extra_frame_(f) ? Decoded::EXTRA : Decoded::NONE;
     uint8_t decoded[MAX_PAYLOAD];
     size_t n;
     if (status_decode_ == StatusDecode::FOLD) {
@@ -222,14 +236,10 @@ class SpaCore {
     }
     if (n < status_length_) {
       bad_status_frames++;
-      return false;
+      return Decoded::NONE;
     }
     status_frames++;
-    for (size_t i = 0; i < fields.size(); i++) {
-      FieldValue v = decode_field(fields[i], decoded, n);
-      changed[i] = (status_frames == 1) || v != values[i];
-      values[i] = v;
-    }
+    apply_(0, decoded, n, status_frames == 1);
     for (auto &sp : setpoints) {
       const FieldValue &v = values[sp.field];
       int mode = -1;
@@ -240,7 +250,7 @@ class SpaCore {
       const int code = sp.ctl.on_status(v.valid && v.kind == FieldKind::NUMBER, v.number, mode, !bus.queue.empty());
       if (code >= 0) bus.enqueue_press(static_cast<uint8_t>(code));
     }
-    return true;
+    return Decoded::STATUS;
   }
 
   std::vector<FieldDef> fields;
@@ -261,6 +271,43 @@ class SpaCore {
   uint8_t status_length_{16};
   StatusDecode status_decode_{StatusDecode::FOLD};
   std::vector<uint8_t> status_stream_;
+  struct ExtraFrame {
+    uint8_t type;
+    uint8_t length;  // minimum raw payload length (shorter frames are counted bad)
+    uint32_t seen;
+  };
+  std::vector<ExtraFrame> extra_frames_;
+
+  // Decode the fields of one frame (0 = status, n = extra frame n). Fields of other frames keep
+  // their values and are marked unchanged, so publish(false) sends only this frame's changes.
+  void apply_(uint8_t frame, const uint8_t *decoded, size_t n, bool first) {
+    for (size_t i = 0; i < fields.size(); i++) {
+      if (fields[i].frame != frame) {
+        changed[i] = false;
+        continue;
+      }
+      FieldValue v = decode_field(fields[i], decoded, n);
+      changed[i] = first || v != values[i];
+      values[i] = v;
+    }
+  }
+
+  bool on_extra_frame_(const Frame &f) {
+    for (size_t k = 0; k < extra_frames_.size(); k++) {
+      ExtraFrame &x = extra_frames_[k];
+      if (x.type != f.type) continue;
+      if (f.payload_len < x.length) {
+        bad_status_frames++;
+        return false;
+      }
+      uint8_t decoded[MAX_PAYLOAD];
+      const size_t n = fold(f.payload, f.payload_len, decoded);
+      x.seen++;
+      apply_(static_cast<uint8_t>(k + 1), decoded, n, x.seen == 1);
+      return true;
+    }
+    return false;
+  }
 };
 
 }  // namespace spa_proto

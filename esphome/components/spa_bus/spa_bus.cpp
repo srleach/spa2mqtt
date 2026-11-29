@@ -90,9 +90,11 @@ void SpaBus::loop() {
 
 void SpaBus::handle_frame_(const spa_proto::Frame &frame) {
   std::vector<spa_proto::Frame> tx;
-  const bool status = this->core_.on_frame(frame, tx);
+  const spa_proto::Decoded decoded = this->core_.on_frame(frame, tx);
   for (const auto &out : tx) this->transmit_frame_(out);
-  if (status) {
+  if (decoded == spa_proto::Decoded::EXTRA) {
+    this->publish_(false);  // lights: only that frame's fields are marked changed
+  } else if (decoded == spa_proto::Decoded::STATUS) {
     this->last_status_ms_ = millis();
     if (!this->online_) {
       this->online_ = true;

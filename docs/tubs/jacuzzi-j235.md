@@ -34,7 +34,7 @@ The [wire protocol](../protocol.md#5-c4-status-field-map-j235) has the bytes.
 | Circulation Pump Status | Confirmed | Pump 1 running at any speed. The J235 has no separate circulation pump: it heats and filters on pump 1 low |
 | Secondary Pump Status | Confirmed | Pump 2. Single speed |
 | Heater Active | Confirmed | |
-| Light Mode | Confirmed | `off`, a colour name, `blend` or `blend paused`. MQTT bridge only |
+| Light Mode | Confirmed | `off`, a colour name, `blend` or `blend paused`. From the lights frame, about once a second |
 | Filter Change Days, Water Change Days, UV Lamp Days | Confirmed | The topside menu's FC, H2O and UV countdowns, in days. Diagnostics. Each is one byte: a countdown above 255 days reads 256 lower. See [Known limits](#known-limits) |
 | Manual Circulation Call | Hypothesis | Never seen set on this tub |
 | Set Mode Active, Display State, Secondary Value Raw | Mixed | Diagnostics, disabled by default |
@@ -134,8 +134,9 @@ Follow [ESPHome](../esphome/index.md): [Hardware and wiring](../esphome/hardware
 [`esphome/packages/jacuzzi_j235.yaml`](https://github.com/srleach/spa2mqtt/blob/main/esphome/packages/jacuzzi_j235.yaml)
 lists every J235 entity the component supports.
 
-The component decodes the status frame only. It has no *Light Mode* sensor and none of
-the switches. The buttons and *Temperature Set Control* are the same.
+The component decodes the status frame and the lights frame, so *Light Mode* is the same
+as on the MQTT bridge. It has none of the switches yet. The buttons and *Temperature Set
+Control* are the same.
 
 ## Upgrade from the v1 bridge
 
@@ -170,7 +171,7 @@ With transmit off, the bridge and the ESP32 never write to the bus.
     | Pump 1 Speed | Press the pump 1 button three times: `low`, `high`, `off` |
     | Pump 2 | Press the pump 2 button on and off |
     | Heater Active | Raise the setpoint above the water temperature. Pump 1 starts on low, then the heater follows about a minute later |
-    | Light Mode | Press the light button. MQTT bridge only |
+    | Light Mode | Press the light button |
     | Filter Change Days, Water Change Days, UV Lamp Days | The FC, H2O and UV values in the topside menu |
 
 ## Enable transmit
@@ -235,7 +236,8 @@ accepts one client. See [Monitor and capture](../monitor-and-capture.md) for bot
 - **The light has one button.** A press within a few seconds of the last one steps the
   colour. A press after a pause turns the light off. The *Light* switch waits about
   7.5 s between presses for that reason. There is no direct colour or brightness command.
-- **ESPHome has no lights frame.** *Light Mode* and the switches are MQTT bridge only.
+- **ESPHome has no switches yet.** The pump and light switches are MQTT bridge only. Use
+  the buttons.
 - **Countdowns above 255 days wrap.** The FC, H2O and UV sensors each read one byte. On a
   J-245 the owner set UV to 365 days and the sensor read 109 (365 − 256). Where the
   board keeps the ninth bit is not known

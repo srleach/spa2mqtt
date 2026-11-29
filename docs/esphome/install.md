@@ -130,13 +130,14 @@ text_sensor:
 |---|---|
 | `sensor` | `current_temperature`, `setpoint_temperature`, `filter_change_days`, `water_change_days`, `uv_days`, `display_state`, `secondary_value_raw` |
 | `binary_sensor` | `circulation_pump_status`, `secondary_pump_status`, `main_pump_status`, `manual_circulation_call`, `heater_active`, `set_mode_active` |
-| `text_sensor` | `pump_1_speed` |
+| `text_sensor` | `pump_1_speed`, `light_mode` |
 | `button` | `temperature_increment`, `temperature_decrement`, `pump_1_button`, `pump_2_button`, `light_button` |
 | `number` | `temperature_set_control` |
 
-The *Pump 1*, *Pump 1 Low*, *Pump 2* and *Light* switches and *Light Mode* of the MQTT bridge
-are not available here: the component has no switch platform yet, and it does not decode
-the lights frame. Use the pump and light buttons.
+The component decodes the lights frame as well as the status frame, so *Light Mode* reads
+the same as on the MQTT bridge. The *Pump 1*, *Pump 1 Low*, *Pump 2* and *Light* switches
+are not available here yet: the component has no switch platform. Use the pump and light
+buttons.
 
 Keep the `name` values from the package if you want the same entity IDs as the MQTT bridge.
 

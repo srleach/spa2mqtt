@@ -1,5 +1,6 @@
 // Host test driver for esphome/components/spa_bus/spa_protocol.cpp.
-// Usage: replay <capture.log>   prints one line per changed field per status frame:
+// Usage: replay <capture.log>   prints one line per changed field per decoded frame (status or
+// an extra frame such as the J235 lights):
 //   <status_frame_index> <field_index> <B|N|E|-> <value>
 // plus self-checks of the codec and bus state machine (exit code != 0 on failure).
 #include <cstdio>
@@ -111,7 +112,7 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i + 1 < hex.size(); i += 2) {
       const uint8_t b = static_cast<uint8_t>(std::stoul(hex.substr(i, 2), nullptr, 16));
       if (!dec.push(b)) continue;
-      if (!core.on_frame(dec.frame(), tx)) continue;
+      if (core.on_frame(dec.frame(), tx) == Decoded::NONE) continue;
       for (size_t k = 0; k < core.fields.size(); k++) {
         if (!core.changed[k]) continue;
         const FieldValue &v = core.values[k];

@@ -6,6 +6,9 @@
 //   "T 1" / "T 0" set the target, "C" cancels,
 //   "S <state> <progress> <off_state> <queued>" is one status frame (-1 = unknown / none);
 //   prints one line per S: "<P|D|G|-> <target>" (press, done, gave up, nothing).
+// replay --preset <confirm> <off_confirm> <max_presses> <off_option>   drives a PresetController:
+//   "T <option>" sets the target, "C" cancels, "S <value|-> <queued>" is one status frame
+//   ('_' in an option or value stands for a space); prints "<P|D|G|-> <target|->" per S.
 // plus self-checks of the codec and bus state machine (exit code != 0 on failure).
 #include <cstdio>
 #include <cstdlib>
@@ -145,8 +148,58 @@ static int toggle_driver(int confirm, int max_presses) {
   return 0;
 }
 
+static std::string unspace(std::string s) {
+  for (auto &c : s)
+    if (c == '_') c = ' ';
+  return s;
+}
+
+static int preset_driver(int confirm, int off_confirm, int max_presses, const char *off_option) {
+  PresetController p;
+  p.confirm_frames = static_cast<uint16_t>(confirm);
+  p.off_confirm_frames = static_cast<uint16_t>(off_confirm);
+  p.max_presses = static_cast<uint8_t>(max_presses);
+  p.has_off_option = true;
+  p.off_option = unspace(off_option);
+  std::vector<std::string> names;  // stable storage: FieldValue.text compares by pointer
+  names.reserve(64);
+  std::string cmd;
+  while (std::cin >> cmd) {
+    if (cmd == "T") {
+      std::string o;
+      std::cin >> o;
+      p.set_target(unspace(o));
+    } else if (cmd == "C") {
+      p.cancel();
+    } else if (cmd == "S") {
+      std::string v;
+      int queued;
+      std::cin >> v >> queued;
+      FieldValue fv;
+      if (v != "-") {
+        const std::string text = unspace(v);
+        size_t k = 0;
+        while (k < names.size() && names[k] != text) k++;
+        if (k == names.size()) names.push_back(text);
+        fv.valid = true;
+        fv.kind = FieldKind::ENUM;
+        fv.text = &names[k];
+      }
+      const ToggleAction a = p.on_status(fv, queued != 0);
+      const char c = a == ToggleAction::PRESS ? 'P' : a == ToggleAction::DONE ? 'D' : a == ToggleAction::GAVE_UP ? 'G' : '-';
+      std::string t = p.has_target ? p.target : "-";
+      for (auto &ch : t)
+        if (ch == ' ') ch = '_';
+      std::printf("%c %s\n", c, t.c_str());
+    }
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (int rc = self_checks()) return rc;
+  if (argc >= 6 && std::strcmp(argv[1], "--preset") == 0)
+    return preset_driver(std::atoi(argv[2]), std::atoi(argv[3]), std::atoi(argv[4]), argv[5]);
   if (argc >= 4 && std::strcmp(argv[1], "--toggle") == 0) return toggle_driver(std::atoi(argv[2]), std::atoi(argv[3]));
   if (argc < 2) return 0;
   SpaCore core;

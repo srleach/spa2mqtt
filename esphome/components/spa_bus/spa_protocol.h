@@ -189,6 +189,39 @@ class ToggleController {
   FieldValue progress_at_press_;
 };
 
+// Port of spa2mqtt.tub.control.PresetController: reach a mode (an enum field) by pressing a
+// button that steps through the modes, pressing again as soon as the mode changes.
+class PresetController {
+ public:
+  uint16_t confirm_frames{10};
+  uint16_t off_confirm_frames{25};
+  uint8_t max_presses{14};
+  bool has_off_option{false};
+  std::string off_option;
+  bool has_target{false};
+  std::string target;
+  uint8_t presses{0};
+  ToggleAction last{ToggleAction::NONE};
+
+  void set_target(const std::string &option) {
+    target = option;
+    has_target = true;
+    presses = 0;
+    pending_ = false;
+  }
+  void cancel() {
+    has_target = false;
+    pending_ = false;
+  }
+  // value: the enum field (invalid until its frame has been seen). PRESS means press now.
+  ToggleAction on_status(const FieldValue &value, bool press_queued);
+
+ private:
+  bool pending_{false};
+  uint16_t wait_{0};
+  FieldValue at_press_;
+};
+
 }  // namespace spa_proto
 
 namespace spa_proto {
@@ -289,6 +322,9 @@ class SpaCore {
                                               !bus.queue.empty());
       if (a == ToggleAction::PRESS) bus.enqueue_press(sw.code);
     }
+    for (auto &sel : selects) {
+      if (sel.ctl.on_status(values[sel.field], !bus.queue.empty()) == ToggleAction::PRESS) bus.enqueue_press(sel.code);
+    }
     return Decoded::STATUS;
   }
 
@@ -309,6 +345,12 @@ class SpaCore {
     ToggleController ctl;
   };
   std::vector<SwitchBinding> switches;
+  struct SelectBinding {
+    size_t field;  // an enum field
+    uint8_t code;  // the button that steps it
+    PresetController ctl;
+  };
+  std::vector<SelectBinding> selects;
   BusClient bus;
   uint32_t status_frames{0};
   uint32_t bad_status_frames{0};

@@ -239,6 +239,20 @@ entities:
     field: light_mode
     name: Light Mode
     icon: mdi:palette
+  # Presses Light, and again as soon as Light Mode changes, until it reads the chosen mode.
+  # Every press moves towards a colour: off -> blend, a quick press steps (blend, blend paused,
+  # blue, violet, red, amber, green, aqua, white), a late press turns off (protocol.md §3.5,
+  # D7 t~294-516). The lights frame comes ~1 Hz, so presses land ~1-2 s apart, inside the
+  # ~3.5 s step window. "off" needs a press after a pause, so its presses are 25 frames
+  # (~7.5 s) apart, as the Light switch does.
+  - key: light_preset
+    component: select
+    field: light_mode
+    press: light
+    options: ["off", blend, blend paused, blue, violet, red, amber, green, aqua, white]
+    off_option: "off"
+    name: Light Preset
+    icon: mdi:palette-outline
   - key: filter_change_days
     component: sensor
     field: filter_change_days

@@ -294,7 +294,10 @@ after the last one turned the light off (t≈306.1, 323.9, 340.6, 357.3, 373.4, 
 press while off turned it on in blend. The owner's label at t≈442: "light changes in steps only
 for few secs then toggles off". The J235 definition reads c1 bit 6 as *Light* (on/off) and c4 as
 *Light Mode*; the *Light* switch waits ≈ 7.5 s between presses so that a press which only
-stepped the colour is followed by one that turns the light off.
+stepped the colour is followed by one that turns the light off. *Light Preset* uses the same
+facts the other way: every press moves towards any colour (off → blend, quick press → next
+mode, late press → off), so it presses again as soon as c4 changes, keeping inside the step
+window, until c4 reads the chosen mode.
 
 ## 4. Bus arbitration and addressing (state machine)
 

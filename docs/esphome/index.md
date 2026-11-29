@@ -62,8 +62,9 @@ See [Tub definitions](../tub-definitions.md) for the file format.
   `transmit: true`.
 - *Light Mode* from the lights frame.
 - With transmit on: topside button presses (temperature up and down, pumps, light), a
-  setpoint number that steps the temperature to a target, and pump and light switches that
-  press until the tub reads the state you chose.
+  setpoint number that steps the temperature to a target, pump and light switches that
+  press until the tub reads the state you chose, and a *Light Preset* select that steps the
+  light to a colour.
 - Optional `flow_control_pin` for RS485 transceivers that need a direction pin.
 
 ## Limits

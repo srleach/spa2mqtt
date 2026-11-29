@@ -134,6 +134,7 @@ text_sensor:
 | `button` | `temperature_increment`, `temperature_decrement`, `pump_1_button`, `pump_2_button`, `light_button` |
 | `number` | `temperature_set_control` |
 | `switch` | `pump_1_switch`, `pump_1_low_switch`, `pump_2_switch`, `light_switch` |
+| `select` | `light_preset` |
 
 The component decodes the lights frame as well as the status frame, so *Light Mode* reads
 the same as on the MQTT bridge. The switches work as on the bridge: each presses its button

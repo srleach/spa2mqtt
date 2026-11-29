@@ -50,6 +50,52 @@ bool SpaBus::set_switch(size_t index, bool on) {
   return true;
 }
 
+#ifdef USE_SELECT
+void SpaSelect::control(size_t index) {
+  const std::string option = this->option_at(index);
+  if (this->parent_ == nullptr || !this->parent_->set_select(this->index_, option)) {
+    if (this->has_state()) this->publish_state(this->active_index().value_or(0));  // refused: show the tub's mode
+  }
+}
+
+void SpaBus::register_select(SpaSelect *s, size_t field, uint8_t code, const char *off_option,
+                             uint16_t confirm_frames, uint16_t off_confirm_frames, uint8_t max_presses) {
+  spa_proto::SpaCore::SelectBinding b{field, code, {}};
+  b.ctl.confirm_frames = confirm_frames;
+  b.ctl.off_confirm_frames = off_confirm_frames;
+  b.ctl.max_presses = max_presses;
+  if (off_option != nullptr) {
+    b.ctl.has_off_option = true;
+    b.ctl.off_option = off_option;
+  }
+  s->set_parent(this, this->core_.selects.size());
+  this->core_.selects.push_back(b);
+  this->selects_.push_back({field, s});
+}
+
+bool SpaBus::set_select(size_t index, const std::string &option) {
+  if (!this->transmit_) {
+    ESP_LOGW(TAG, "transmit disabled (spa_bus.transmit: false); ignoring select %s", option.c_str());
+    return false;
+  }
+  if (index >= this->core_.selects.size()) return false;
+  this->core_.selects[index].ctl.set_target(option);
+  ESP_LOGI(TAG, "select %u target %s", static_cast<unsigned>(index), option.c_str());
+  return true;
+}
+
+void SpaBus::log_select_actions_() {
+  for (size_t i = 0; i < this->core_.selects.size(); i++) {
+    const auto &ctl = this->core_.selects[i].ctl;
+    const char *name = this->selects_[i].second->get_name().c_str();
+    if (ctl.last == spa_proto::ToggleAction::PRESS) ESP_LOGD(TAG, "%s: press %u", name, ctl.presses);
+    else if (ctl.last == spa_proto::ToggleAction::DONE) ESP_LOGI(TAG, "%s: reached its target", name);
+    else if (ctl.last == spa_proto::ToggleAction::GAVE_UP)
+      ESP_LOGW(TAG, "%s: mode did not reach the target after %u presses; giving up", name, ctl.max_presses);
+  }
+}
+#endif
+
 void SpaBus::log_switch_actions_() {
   for (size_t i = 0; i < this->core_.switches.size(); i++) {
     const auto &ctl = this->core_.switches[i].ctl;
@@ -138,6 +184,9 @@ void SpaBus::handle_frame_(const spa_proto::Frame &frame) {
 #ifdef USE_SWITCH
     this->log_switch_actions_();
 #endif
+#ifdef USE_SELECT
+    this->log_select_actions_();
+#endif
     this->last_status_ms_ = millis();
     if (!this->online_) {
       this->online_ = true;
@@ -188,6 +237,13 @@ void SpaBus::publish_(bool force) {
 #ifdef USE_SWITCH
   for (auto &b : this->switches_)
     if ((force || changed[b.first]) && values[b.first].valid) b.second->publish_state(values[b.first].b);
+#endif
+#ifdef USE_SELECT
+  for (auto &b : this->selects_) {
+    const auto &v = values[b.first];
+    if ((force || changed[b.first]) && v.valid && v.text != nullptr && b.second->has_option(*v.text))
+      b.second->publish_state(*v.text);
+  }
 #endif
 #ifdef USE_NUMBER
   for (auto &b : this->numbers_)

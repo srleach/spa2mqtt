@@ -161,3 +161,9 @@ text_sensor:
   entity: light_mode
   name: Light Mode
   icon: mdi:palette
+select:
+- platform: spa_bus
+  id: spa_light_preset
+  entity: light_preset
+  name: Light Preset
+  icon: mdi:palette-outline

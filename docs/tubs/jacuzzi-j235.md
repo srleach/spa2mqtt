@@ -52,14 +52,15 @@ All controls are unavailable until you [enable transmit](#enable-transmit).
 | Pump 1 Low (switch) | Pump 1 low speed. Its "off" is pump 1 fully off, so from low it steps through high to off |
 | Pump 2 (switch) | Presses Pump 2 when it is not already in the state you chose |
 | Light (switch) | Presses Light until the light is on or off, about 7.5 s between presses |
+| Light Preset (select) | Choose `off`, `blend`, `blend paused` or a colour. Presses Light, and again as soon as *Light Mode* changes, until it reads your choice: up to about ten presses, 1 to 2 s apart. `off` waits about 7.5 s between presses, as the *Light* switch does |
 
 The button codes (`0x01`, `0x02`, `0x04`, `0x05`, `0x12`) were confirmed from the
 topside's own presses in a capture. The bridge sends the same codes.
 
 ### Not supported
 
-- Light colour, brightness and blend as direct controls. The light has one button: see
-  [Known limits](#known-limits).
+- Light colour and brightness as direct commands, and brightness at all. The light has one
+  button, so *Light Preset* steps to a mode: see [Known limits](#known-limits).
 - Clock setting, filter cycles, heat mode, ClearRay and the menu. The maintenance
   countdowns are read only: reset them at the topside.
 - Fahrenheit. The board gives no unit flag, and every capture is in °C. The definition is
@@ -235,6 +236,10 @@ accepts one client. See [Monitor and capture](../monitor-and-capture.md) for bot
 - **The light has one button.** A press within a few seconds of the last one steps the
   colour. A press after a pause turns the light off. The *Light* switch waits about
   7.5 s between presses for that reason. There is no direct colour or brightness command.
+  *Light Preset* reaches a colour by stepping, so on the way the light shows the modes
+  before it, and from a colour set more than a few seconds earlier it goes off and round
+  again. What follows white is a guess (the mock board wraps to blend); the preset only
+  needs every press to move on, so it works either way, within its press limit.
 - **Countdowns above 255 days wrap.** The FC, H2O and UV sensors each read one byte. On a
   J-245 the owner set UV to 365 days and the sensor read 109 (365 − 256). Where the
   board keeps the ninth bit is not known

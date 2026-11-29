@@ -17,10 +17,20 @@ from typing import Any
 import paho.mqtt.client as mqtt
 from paho.mqtt.enums import CallbackAPIVersion
 
-from ..definitions.model import ButtonEntity, FieldValue, NumberEntity, StateEntity, SwitchEntity, TubDefinition
+from ..definitions.model import (
+    ButtonEntity,
+    FieldValue,
+    NumberEntity,
+    SelectEntity,
+    StateEntity,
+    SwitchEntity,
+    TubDefinition,
+)
 from ..transport.base import TransmitForbidden
 from ..tub.tub import CommandBlocked, Tub
 from .discovery import HA_COMPONENT, DiscoveryConfig, EntityTopics, build_discovery, format_state
+
+FIELD_ENTITIES = (StateEntity, NumberEntity, SwitchEntity, SelectEntity)  # entities that show a field
 
 log = logging.getLogger(__name__)
 
@@ -125,7 +135,7 @@ class MqttBridge:
 
     def _on_changes(self, changed: dict[str, FieldValue]) -> None:
         for e in self.entities:
-            if isinstance(e.entity, (StateEntity, NumberEntity, SwitchEntity)) and e.entity.field in changed:
+            if isinstance(e.entity, FIELD_ENTITIES) and e.entity.field in changed:
                 self._publish_entity_state(e)
 
     def heartbeat(self) -> None:
@@ -133,7 +143,7 @@ class MqttBridge:
             self._publish_entity_state(e)
 
     def _publish_entity_state(self, e: EntityTopics, force: bool = False) -> None:
-        if e.state_topic is None or not isinstance(e.entity, (StateEntity, NumberEntity, SwitchEntity)):
+        if e.state_topic is None or not isinstance(e.entity, FIELD_ENTITIES):
             return
         value = self.tub.state.values.get(e.entity.field)
         self.publisher.offer(e.entity.key, e.state_topic, format_state(value), force=force)
@@ -167,6 +177,8 @@ class MqttBridge:
                 if payload not in ("ON", "OFF"):
                     raise ValueError("expected ON or OFF")
                 self.tub.set_switch(e.entity.key, payload == "ON")
+            elif isinstance(e.entity, SelectEntity):
+                self.tub.set_select(e.entity.key, payload)
         except CommandBlocked as exc:
             log.warning("ignored %s: %s", e.entity.key, exc)
         except TransmitForbidden as exc:

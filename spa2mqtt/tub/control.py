@@ -182,3 +182,80 @@ class ToggleController:
         self._pending = True
         self._wait = self.confirm_frames
         self._progress_at_press = progress
+
+
+class PresetController:
+    """Reach a mode by pressing a button that steps through modes (docs/design.md §6).
+
+    The J235 light button (protocol.md §3.5) steps off -> blend -> colours while presses come
+    within a few seconds of each other, and turns the light off after a pause. From any state,
+    a press moves towards any colour: off turns on in blend, a quick press steps, a late press
+    turns off and the next turns on again. So the controller presses, waits for the field to
+    change, and presses again at once, keeping inside the step window. If nothing changes in
+    ``confirm_frames`` status frames (a lost press), it presses again.
+
+    ``off_option`` is the exception: only a press after a pause reaches it, so presses towards it
+    are ``off_confirm_frames`` apart and do not hurry on a change.
+    """
+
+    def __init__(
+        self,
+        press: Callable[[], None],
+        *,
+        name: str = "select",
+        off_option: str | None = None,
+        confirm_frames: int = 10,
+        off_confirm_frames: int = 25,
+        max_presses: int = 14,
+        press_queued: Callable[[], bool] | None = None,
+    ) -> None:
+        self._press = press
+        self._press_queued = press_queued or (lambda: False)
+        self.name = name
+        self.off_option = off_option
+        self.confirm_frames = confirm_frames
+        self.off_confirm_frames = off_confirm_frames
+        self.max_presses = max_presses
+        self.target: str | None = None
+        self.presses = 0
+        self._pending = False
+        self._wait = 0
+        self._at_press: FieldValue = None
+
+    def set_target(self, option: str) -> None:
+        self.target = option
+        self.presses = 0
+        self._pending = False
+        log.info("%s target %s", self.name, option)
+
+    def cancel(self) -> None:
+        self.target = None
+        self._pending = False
+
+    def on_status(self, value: FieldValue) -> None:
+        """Call on every status frame with the field's current value (from any frame)."""
+        if self.target is None or value is None:
+            return
+        if value == self.target:
+            if self.presses:
+                log.info("%s is %s after %d presses", self.name, value, self.presses)
+            self.cancel()
+            return
+        to_off = self.target == self.off_option
+        if self._pending:
+            if self._press_queued():
+                return  # not sent yet: nothing to judge
+            if to_off or value == self._at_press:
+                self._wait -= 1
+                if self._wait > 0:
+                    return
+            self._pending = False  # the press stepped the mode, or had no visible effect
+        if self.presses >= self.max_presses:
+            log.warning("%s did not reach %s after %d presses; giving up", self.name, self.target, self.presses)
+            self.cancel()
+            return
+        self._press()
+        self.presses += 1
+        self._pending = True
+        self._wait = self.off_confirm_frames if to_off else self.confirm_frames
+        self._at_press = value

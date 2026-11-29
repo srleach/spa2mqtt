@@ -63,15 +63,17 @@ def test_cpp_self_checks(replay_binary: Path) -> None:
 def test_esphome_loader_agrees_with_python_loader(j235: TubDefinition) -> None:
     mod = esphome_definition_module()
     raw = mod.load("jacuzzi_j235")
-    # spa_bus decodes the status frame only; extra-frame fields (J235 lights) are bridge only
-    assert mod.field_keys(raw) == [k for k, f in j235.fields.items() if f.frame == "status"]
+    # spa_bus decodes the status frame and the extra frames (J235 lights), in definition order
+    assert mod.field_keys(raw) == list(j235.fields)
+    assert mod.field_args(raw, "light_mode")["frame"] == 1
+    assert mod.field_args(raw, "water_temperature")["frame"] == 0
     assert {e["key"] for e in raw["entities"]} == {e.key for e in j235.entities}
 
 
 @pytest.mark.parametrize("capture", sorted((CAPTURES / "raw").glob("*.log")), ids=lambda p: p.name)
 def test_cpp_decode_matches_python(replay_binary: Path, capture: Path, j235: TubDefinition) -> None:
     proc = subprocess.run([str(replay_binary), str(capture)], check=True, capture_output=True, text=True)
-    keys = [k for k, f in j235.fields.items() if f.frame == "status"]
+    keys = list(j235.fields)  # status and lights (CA) fields, as the ESPHome loader orders them
     cpp: dict[int, dict[str, object]] = {}
     for line in proc.stdout.splitlines():
         frame_s, idx_s, kind, value = line.split(" ", 3)
@@ -84,18 +86,19 @@ def test_cpp_decode_matches_python(replay_binary: Path, capture: Path, j235: Tub
     py: dict[int, dict[str, object]] = {}
 
     def collect(changed: dict[str, object]) -> None:
-        status = {k: v for k, v in changed.items() if k in keys}  # not the lights (CA) fields
-        if status:
-            py[tub.state.status_frames] = {
-                k: (float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v)
-                for k, v in status.items()
-            }
+        def norm(v: object) -> object:
+            return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+
+        py.setdefault(tub.state.status_frames, {}).update({k: norm(v) for k, v in changed.items()})
 
     tub.subscribe(collect)  # type: ignore[arg-type]
     for f in frames_of(capture):
         tub.on_frame(f)
     assert cpp == py
     assert "crc_errors=0" in proc.stderr
+    if "labelled" in capture.name:  # D7: the owner's light presses (protocol.md §3.5)
+        modes = [v["light_mode"] for _, v in sorted(cpp.items()) if "light_mode" in v]
+        assert {"blend", "blue", "violet", "red", "amber", "green", "aqua", "white"} <= set(modes)
 
 
 def test_esphome_keystream_matches_python(j235: TubDefinition) -> None:

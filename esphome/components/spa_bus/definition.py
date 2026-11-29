@@ -65,8 +65,22 @@ def load(name_or_path: str) -> dict[str, Any]:
 
 
 def field_keys(defn: dict[str, Any]) -> list[str]:
-    """The status-frame fields: spa_bus decodes no other frame (extra_frames are bridge only)."""
-    return [k for k, f in defn["fields"].items() if f.get("frame", "status") == "status"]
+    """Every field, in definition order: status-frame fields and extra-frame fields (lights)."""
+    return list(defn["fields"])
+
+
+def extra_frame_names(defn: dict[str, Any]) -> list[str]:
+    """Extra frames in definition order; field ``frame`` n (1-based) is the n-th of these."""
+    return list(defn.get("extra_frames", {}))
+
+
+def frame_number(defn: dict[str, Any], frame: str) -> int:
+    if frame == "status":
+        return 0
+    names = extra_frame_names(defn)
+    if frame not in names:
+        raise DefinitionError(f"{defn['_path']}: field frame {frame!r} is not in extra_frames {names}")
+    return names.index(frame) + 1
 
 
 def field_index(defn: dict[str, Any], key: str) -> int:
@@ -88,6 +102,7 @@ def field_args(defn: dict[str, Any], key: str) -> dict[str, Any]:
         "offset": float(f.get("offset", 0.0)),
         "invalid": list(f.get("invalid", [])),
         "map": [(int(k), v) for k, v in f.get("map", {}).items()],
+        "frame": frame_number(defn, f.get("frame", "status")),
     }
 
 
@@ -125,6 +140,11 @@ def cpp_setup_lines(defn: dict[str, Any], var: str = "spa") -> list[str]:
     magic = bus.get("channel_request_magic", [0xF1, 0x73])
     lines.append(f"{var}->set_bus_params({bus.get('client_mid', 0xBF)}, {magic[0]}, {magic[1]}, "
                  f"{bus.get('dormant_channel_threshold', 5)});")
+    for name in extra_frame_names(defn):
+        x = defn["extra_frames"][name]
+        if x.get("decode", "plain") != "fold":
+            raise DefinitionError(f"{defn['_path']}: extra frame {name!r}: spa_bus decodes fold only")
+        lines.append(f"{var}->add_extra_frame({x['type']}, {x['length']});")
     for key in field_keys(defn):
         lines.append(f"{var}->add_field({cpp_field_expr(field_args(defn, key))});")
     return lines
@@ -134,4 +154,5 @@ def cpp_field_expr(a: dict[str, Any]) -> str:
     inv = ", ".join(f"{v}u" for v in a["invalid"])
     mp = ", ".join(f"{{{k}u, {json.dumps(v)}}}" for k, v in a["map"])
     return (f"spa_proto::make_field({a['byte']}, {a['length']}, {a['xor']}u, {a['bit']}, {a['shift']}, "
-            f"{a['mask']}u, {str(a['has_scale']).lower()}, {a['scale']}f, {a['offset']}f, {{{inv}}}, {{{mp}}})")
+            f"{a['mask']}u, {str(a['has_scale']).lower()}, {a['scale']}f, {a['offset']}f, {{{inv}}}, {{{mp}}}, "
+            f"{a['frame']})")

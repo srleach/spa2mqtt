@@ -69,6 +69,7 @@ class SpaBus : public Component, public uart::UARTDevice {
   void set_bus_params(uint8_t mid, uint8_t m0, uint8_t m1, uint16_t threshold) {
     core_.set_bus_params(mid, m0, m1, threshold);
   }
+  void add_extra_frame(uint8_t type, uint8_t length) { core_.add_extra_frame(type, length); }
   void add_field(spa_proto::FieldDef f) { core_.add_field(std::move(f)); }
   void set_transmit(bool enabled) {
     transmit_ = enabled;

@@ -135,3 +135,8 @@ text_sensor:
   entity: pump_1_speed
   name: Pump 1 Speed
   icon: mdi:pump
+- platform: spa_bus
+  id: spa_light_mode
+  entity: light_mode
+  name: Light Mode
+  icon: mdi:palette

@@ -97,6 +97,9 @@ void SpaBus::handle_frame_(const spa_proto::Frame &frame) {
     if (!this->online_) {
       this->online_ = true;
       ESP_LOGI(TAG, "receiving status frames");
+      // Going online changes the Bus State text ("no status" -> "receive-only" or the channel
+      // state) even when the bus state machine has not moved, as in receive-only mode.
+      this->publish_bus_state_();
     }
     this->publish_(false);
   }

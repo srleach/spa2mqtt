@@ -25,6 +25,7 @@ from .model import (
     ExtraFrame,
     FieldDef,
     NumberEntity,
+    SelectEntity,
     StateEntity,
     StepperControl,
     SwitchEntity,
@@ -325,6 +326,36 @@ def parse_definition(raw: Any, source: str = "<memory>") -> TubDefinition:
                     device_class=e.get("device_class"),
                 )
             )
+        elif comp == "select":
+            need_field(e["field"])
+            fdef = fields[e["field"]]
+            if fdef.kind != "enum" or fdef.map is None:
+                raise DefinitionError(f"{source}: select {key!r} needs a field with a map")
+            if e["press"] not in buttons:  # a stepping button; direct commands are not stepped
+                need_button(e["press"])
+            if raw.get("bus", {}).get("mode") == "direct":
+                raise DefinitionError(f"{source}: select {key!r} needs a claiming bus (it presses repeatedly)")
+            options = tuple(e["options"])
+            unknown = [o for o in options if o not in fdef.map.values()]
+            if unknown:
+                raise DefinitionError(f"{source}: select {key!r} options {unknown} are not values of {e['field']!r}")
+            if len(set(options)) != len(options):
+                raise DefinitionError(f"{source}: select {key!r} has duplicate options")
+            off_option = e.get("off_option")
+            if off_option is not None and off_option not in options:
+                raise DefinitionError(f"{source}: select {key!r} off_option {off_option!r} is not an option")
+            entities.append(
+                SelectEntity(
+                    **common,
+                    field=e["field"],
+                    press=e["press"],
+                    options=options,
+                    off_option=off_option,
+                    confirm_frames=e.get("confirm_frames", 10),
+                    off_confirm_frames=e.get("off_confirm_frames", 25),
+                    max_presses=e.get("max_presses", 14),
+                )
+            )
         elif comp == "number":
             need_field(e["field"])
             ctl = e["control"]
@@ -364,7 +395,7 @@ def parse_definition(raw: Any, source: str = "<memory>") -> TubDefinition:
         else:  # pragma: no cover - schema prevents this
             raise DefinitionError(f"{source}: unsupported component {comp!r}")
 
-    if any(isinstance(e, (ButtonEntity, NumberEntity, SwitchEntity)) for e in entities) and not commands:
+    if any(isinstance(e, (ButtonEntity, NumberEntity, SwitchEntity, SelectEntity)) for e in entities) and not commands:
         raise DefinitionError(f"{source}: control entities need a 'commands' section")
 
     bus_raw = raw.get("bus", {})

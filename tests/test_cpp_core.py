@@ -185,3 +185,62 @@ def test_cpp_toggle_controller_matches_python(replay_binary: Path, seed: int) ->
     )
     got = proc.stdout.splitlines()
     assert got == expected
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_cpp_preset_controller_matches_python(replay_binary: Path, seed: int) -> None:
+    """Random mode sequences through spa2mqtt.tub.control.PresetController and its C++ port
+    (the ESPHome Light Preset select) give the same presses, completions and give-ups."""
+    import random
+
+    from spa2mqtt.tub.control import PresetController
+
+    rng = random.Random(1000 + seed)
+    modes = ["off", "blend", "blend paused", "blue", "red", "white"]
+    confirm, off_confirm, max_presses = rng.randint(1, 6), rng.randint(1, 12), rng.randint(1, 8)
+    presses: list[int] = []
+    queued = [False]
+    py = PresetController(
+        lambda: presses.append(1),
+        off_option="off",
+        confirm_frames=confirm,
+        off_confirm_frames=off_confirm,
+        max_presses=max_presses,
+        press_queued=lambda: queued[0],
+    )
+    script: list[str] = []
+    expected: list[str] = []
+    mode = rng.choice(modes)
+    for _ in range(500):
+        r = rng.random()
+        if r < 0.05:
+            target = rng.choice(modes)
+            script.append(f"T {target.replace(' ', '_')}")
+            py.set_target(target)
+            continue
+        if r < 0.07:
+            script.append("C")
+            py.cancel()
+            continue
+        if rng.random() < 0.25:
+            mode = rng.choice(modes)
+        unknown = rng.random() < 0.05
+        queued[0] = rng.random() < 0.15
+        script.append(f"S {'-' if unknown else mode.replace(' ', '_')} {int(queued[0])}")
+        before, target_before = len(presses), py.target
+        py.on_status(None if unknown else mode)
+        if len(presses) > before:
+            action = "P"
+        elif target_before is not None and py.target is None:
+            action = ("D" if py.presses else "-") if mode == target_before else "G"
+        else:
+            action = "-"
+        expected.append(f"{action} {'-' if py.target is None else py.target.replace(' ', '_')}")
+    proc = subprocess.run(
+        [str(replay_binary), "--preset", str(confirm), str(off_confirm), str(max_presses), "off"],
+        input="\n".join(script) + "\n",
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.stdout.splitlines() == expected

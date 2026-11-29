@@ -7,7 +7,7 @@ from dataclasses import field as dc_field
 from typing import Literal
 
 FieldValue = bool | int | float | str | None
-Component = Literal["sensor", "binary_sensor", "text_sensor", "button", "number", "switch"]
+Component = Literal["sensor", "binary_sensor", "text_sensor", "button", "number", "switch", "select"]
 Status = Literal["confirmed", "inferred", "hypothesis"]
 
 
@@ -102,6 +102,24 @@ class SwitchEntity(EntityDef):
     max_presses: int = 3
     progress_field: str | None = None
     device_class: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class SelectEntity(EntityDef):
+    """A mode (an enum field) reached by pressing one button that steps through the modes.
+
+    The J235 light button steps off -> blend -> colours while presses come close together, and
+    turns the light off after a pause (protocol.md §3.5). Every press therefore moves towards
+    the target; the controller presses, waits for the field to change, and presses again.
+    ``off_option`` is reached only by a press after a pause, so it waits ``off_confirm_frames``."""
+
+    field: str = ""
+    press: str = ""
+    options: tuple[str, ...] = ()
+    off_option: str | None = None
+    confirm_frames: int = 10
+    off_confirm_frames: int = 25
+    max_presses: int = 14
 
 
 @dataclass(frozen=True, slots=True)

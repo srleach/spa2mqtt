@@ -13,7 +13,15 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from ..definitions.model import ButtonEntity, EntityDef, NumberEntity, StateEntity, SwitchEntity, TubDefinition
+from ..definitions.model import (
+    ButtonEntity,
+    EntityDef,
+    NumberEntity,
+    SelectEntity,
+    StateEntity,
+    SwitchEntity,
+    TubDefinition,
+)
 
 # Definition components that Home Assistant's MQTT discovery knows under another name.
 # `text_sensor` is ESPHome's word: in Home Assistant a text value is a plain `sensor`.
@@ -139,6 +147,11 @@ def build_discovery(definition: TubDefinition, cfg: DiscoveryConfig) -> list[Ent
             )
             if e.device_class:
                 payload["device_class"] = e.device_class
+            payload["availability"].append({"topic": cfg.control_availability_topic})
+        elif isinstance(e, SelectEntity):
+            state_topic = f"{base}/state"
+            command_topic = f"{base}/set"
+            payload.update({"state_topic": state_topic, "command_topic": command_topic, "options": list(e.options)})
             payload["availability"].append({"topic": cfg.control_availability_topic})
         out.append(EntityTopics(e, _config_topic(cfg, e), state_topic, command_topic, payload))
     return out

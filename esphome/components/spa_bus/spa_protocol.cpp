@@ -328,4 +328,34 @@ ToggleAction ToggleController::on_status(int state, const FieldValue &progress, 
   return last;
 }
 
+ToggleAction PresetController::on_status(const FieldValue &value, bool press_queued) {
+  last = ToggleAction::NONE;
+  if (!has_target || !value.valid || value.kind != FieldKind::ENUM || value.text == nullptr) return last;
+  if (*value.text == target) {
+    last = presses ? ToggleAction::DONE : ToggleAction::NONE;
+    cancel();
+    return last;
+  }
+  const bool to_off = has_off_option && target == off_option;
+  if (pending_) {
+    if (press_queued) return last;  // not sent yet: nothing to judge
+    if (to_off || value == at_press_) {
+      if (wait_ > 0) wait_--;
+      if (wait_ > 0) return last;
+    }
+    pending_ = false;  // the press stepped the mode, or had no visible effect
+  }
+  if (presses >= max_presses) {
+    cancel();
+    last = ToggleAction::GAVE_UP;
+    return last;
+  }
+  presses++;
+  pending_ = true;
+  wait_ = to_off ? off_confirm_frames : confirm_frames;
+  at_press_ = value;
+  last = ToggleAction::PRESS;
+  return last;
+}
+
 }  // namespace spa_proto

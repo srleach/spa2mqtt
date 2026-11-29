@@ -13,6 +13,7 @@ from ..definitions.model import (
     DirectControl,
     FieldValue,
     NumberEntity,
+    SelectEntity,
     StepperControl,
     SwitchEntity,
     TubDefinition,
@@ -20,7 +21,7 @@ from ..definitions.model import (
 from ..protocol.frame import Frame
 from ..transport.base import TransmitForbidden
 from .bus import BOARD_MID, BusClient, DirectBusClient
-from .control import SetpointController, ToggleController
+from .control import PresetController, SetpointController, ToggleController
 from .state import TubState
 
 log = logging.getLogger(__name__)
@@ -75,6 +76,18 @@ class Tub:
                     max_presses=e.max_presses,
                     press_queued=lambda: bool(self.bus.queue),
                 )
+        self.selects: dict[str, PresetController] = {}
+        for e in definition.entities:
+            if isinstance(e, SelectEntity):
+                self.selects[e.key] = PresetController(
+                    partial(self._press_code, definition.buttons[e.press]),
+                    name=e.key,
+                    off_option=e.off_option,
+                    confirm_frames=e.confirm_frames,
+                    off_confirm_frames=e.off_confirm_frames,
+                    max_presses=e.max_presses,
+                    press_queued=lambda: bool(self.bus.queue),
+                )
         self.bad_status_frames = 0
         hyp = [k for k, f in definition.fields.items() if f.status == "hypothesis"]
         if hyp:
@@ -115,6 +128,11 @@ class Tub:
                     current.get(sw.progress_field) if sw.progress_field else None,
                     off if isinstance(off, bool) else None,
                 )
+            for key, preset in self.selects.items():
+                sel = self.definition.entity(key)
+                assert isinstance(sel, SelectEntity)
+                mode = current.get(sel.field)
+                preset.on_status(mode if isinstance(mode, str) else None)
             if changed:
                 for listener in self._listeners:
                     listener(changed)
@@ -146,6 +164,17 @@ class Tub:
         if not self.transmit:
             raise TransmitForbidden("transmit disabled; switch change ignored")
         self.switches[entity_key].set_target(on)
+
+    def set_select(self, entity_key: str, option: str) -> None:
+        """Press the select's button until its field reads ``option``."""
+        if not self.transmit:
+            raise TransmitForbidden("transmit disabled; select change ignored")
+        ent = self.definition.entity(entity_key)
+        if not isinstance(ent, SelectEntity):
+            raise KeyError(f"{entity_key} is not a select")
+        if option not in ent.options:
+            raise ValueError(f"{entity_key}: {option!r} is not one of {list(ent.options)}")
+        self.selects[entity_key].set_target(option)
 
     def set_number(self, entity_key: str, value: float) -> float:
         if not self.transmit:

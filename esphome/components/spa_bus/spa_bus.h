@@ -26,6 +26,9 @@
 #ifdef USE_SWITCH
 #include "esphome/components/switch/switch.h"
 #endif
+#ifdef USE_SELECT
+#include "esphome/components/select/select.h"
+#endif
 
 namespace esphome {
 namespace spa_bus {
@@ -77,6 +80,23 @@ class SpaSwitch : public switch_::Switch {
 };
 #endif
 
+#ifdef USE_SELECT
+// The select's state is the tub's enum field, published by SpaBus. control() only sets a target
+// for the preset controller.
+class SpaSelect : public select::Select {
+ public:
+  void set_parent(SpaBus *parent, size_t select_index) {
+    parent_ = parent;
+    index_ = select_index;
+  }
+
+ protected:
+  void control(size_t index) override;
+  SpaBus *parent_{nullptr};
+  size_t index_{0};
+};
+#endif
+
 class SpaBus : public Component, public uart::UARTDevice {
  public:
   // --- configuration, emitted by codegen from the tub definition ---
@@ -122,6 +142,11 @@ class SpaBus : public Component, public uart::UARTDevice {
   bool press(uint8_t code);
   bool set_setpoint(size_t setpoint_index, float value);
   bool set_switch(size_t switch_index, bool on);
+#ifdef USE_SELECT
+  void register_select(SpaSelect *s, size_t field, uint8_t code, const char *off_option, uint16_t confirm_frames,
+                       uint16_t off_confirm_frames, uint8_t max_presses);
+  bool set_select(size_t select_index, const std::string &option);
+#endif
 
   void setup() override;
   void loop() override;
@@ -161,6 +186,10 @@ class SpaBus : public Component, public uart::UARTDevice {
 #ifdef USE_SWITCH
   std::vector<std::pair<size_t, SpaSwitch *>> switches_;  // (field, entity), index = switch index
   void log_switch_actions_();
+#endif
+#ifdef USE_SELECT
+  std::vector<std::pair<size_t, SpaSelect *>> selects_;  // (field, entity), index = select index
+  void log_select_actions_();
 #endif
 };
 
